@@ -30,8 +30,8 @@ function rowHtml(state) {
   if (state === 'prompt') {
     return (
       '<i class="pill-dot live"></i>Unsaved changes' +
-      `<button type="button" class="pill-btn neg" data-pill-cancel title="Drop these edits and go back to the saved preset">${icon('x', 14)}Cancel</button>` +
-      `<button type="button" class="pill-btn pos" data-pill-save title="Save these edits to ${preset.name ? esc(preset.name) : 'the preset'}">${icon('check', 14)}Save</button>`
+      `<span role="button" tabindex="0" class="pill-btn neg" data-pill-cancel title="Drop these edits and go back to the saved preset">${icon('x', 14)}Cancel</span>` +
+      `<span role="button" tabindex="0" class="pill-btn pos" data-pill-save title="Save these edits to ${preset.name ? esc(preset.name) : 'the preset'}">${icon('check', 14)}Save</span>`
     )
   }
   if (state === 'canceled') return `${icon('undo-2')}Changes canceled`
@@ -76,18 +76,28 @@ function draw(state, force) {
 
 export function mountPresetPill(slot, pillHandlers) {
   handlers = pillHandlers
-  pill = document.createElement('div')
-  pill.setAttribute('role', 'status')
+  pill = document.createElement('button')
+  pill.type = 'button'
+  pill.setAttribute('aria-haspopup', 'dialog')
+  pill.setAttribute('aria-expanded', 'false')
   pill.setAttribute('aria-live', 'polite')
   pill.addEventListener('click', () => {
     if (current === 'norm') handlers.onOpen?.()
   })
   pill.addEventListener('keydown', (e) => {
-    if (current !== 'norm' || (e.key !== 'Enter' && e.key !== ' ')) return
+    const act = e.target.closest?.('[data-pill-cancel], [data-pill-save]')
+    if (!act || (e.key !== 'Enter' && e.key !== ' ')) return
     e.preventDefault()
-    handlers.onOpen?.()
+    act.click()
   })
   slot.appendChild(pill)
+  // aria-expanded follows the Presets panel: open while it lacks .hidden.
+  const panel = document.getElementById('presets-modal')
+  if (panel) {
+    const sync = () => setPresetPillExpanded(!panel.classList.contains('hidden'))
+    new MutationObserver(sync).observe(panel, { attributes: true, attributeFilter: ['class'] })
+    sync()
+  }
   draw('norm', true)
 }
 
@@ -108,6 +118,11 @@ export function showPresetPill(state) {
       if (current === state) draw('norm')
     }, HOLD_MS[state])
   }
+}
+
+// aria-expanded follows the Presets panel (the toolbar calls this on open and close).
+export function setPresetPillExpanded(open) {
+  pill?.setAttribute('aria-expanded', open ? 'true' : 'false')
 }
 
 export function presetPillState() {
