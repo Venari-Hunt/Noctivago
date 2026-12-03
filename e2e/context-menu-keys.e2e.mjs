@@ -108,3 +108,34 @@ describe('Morph button done and fail faces', () => {
     assert.equal(faces.done, faces.pill)
   })
 })
+
+describe('Title bar and preset pill', () => {
+  test('preset pill is a button whose aria-expanded follows Presets', async () => {
+    const pill = page.locator('button.preset-pill')
+    assert.equal(await pill.count(), 1)
+    assert.equal(await pill.getAttribute('aria-expanded'), 'false')
+    await pill.click()
+    await settle()
+    assert.equal(await pill.getAttribute('aria-expanded'), 'true')
+    await page.keyboard.press('Escape')
+    await settle()
+    assert.equal(await pill.getAttribute('aria-expanded'), 'false')
+  })
+
+  test('DEV tag is outlined and the window-buttons column is at least 138 px', async () => {
+    const r = await page.evaluate(() => {
+      const d = document.createElement('span')
+      d.className = 'dev-badge'
+      document.body.appendChild(d)
+      const s = getComputedStyle(d)
+      const out = { bg: s.backgroundColor, border: s.borderTopWidth }
+      d.remove()
+      const cols = getComputedStyle(document.querySelector('.title-bar')).gridTemplateColumns.split(' ')
+      out.last = parseFloat(cols[cols.length - 1])
+      return out
+    })
+    assert.equal(r.bg, 'rgba(0, 0, 0, 0)')
+    assert.equal(r.border, '1px')
+    assert.ok(r.last >= 138)
+  })
+})
