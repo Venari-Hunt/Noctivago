@@ -41,7 +41,7 @@ export function togglePresetSound(sounds, soundId, volume) {
 
 // Always the menu's last item, after the Sound Group section, so it's the
 // hardest one to hit by accident.
-export const REMOVE_MENU_ITEM = { label: 'Remove from library', icon: 'trash', action: 'remove' }
+export const REMOVE_MENU_ITEM = { label: 'Remove from library', icon: 'trash', action: 'remove', hint: ['Del'], danger: true }
 
 // "Rain" → "Rain (copy)", "Rain (copy)" → "Rain (copy 2)", skipping names
 // already in the library.

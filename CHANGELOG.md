@@ -13,6 +13,15 @@ merged into `ui-redesign` adds a bullet there, newest first, so the Nightly
 ## v2.0.0 — Desktop 2.0 (Nightly, in progress)
 
 - **Changed: Composite is laid out in four rows with an inspector, and the timeline zooms.** Pick or start a composite and Make sound across the top; Preview, the time and zoom under it; layers and their clips in the middle; Add layer and an overview strip at the bottom. A layer's sound and volume, a clip's timing and the composite's name sit in a panel on the right. Zoom with the slider, the plus and minus buttons or Ctrl and the mouse wheel (around the pointer), press Fit to see it all, scroll sideways with the wheel or by dragging the overview box, click the ruler to move the playhead, and watch the playhead move during Preview.
+- **Fixed: Composite keeps muted layers when you reopen a sound.** Make sound used to drop a muted layer from the saved layers, so it was gone when you opened the composite again. The app now saves it (still left out of the sound itself), so it comes back muted. Needs the matching Composite update.
+- Remix Trim: Save segment as new now has an end-to-end test (new sound, only the trimmed part, original untouched).
+- Community Share works in place: Packing sounds, Uploading with a bar and the percent, then Shared, or a short reason in soft red.
+- A running export shows its percent on the Export tab while you are on another tab.
+- Add from link no longer holds the dialog open: the download fills a placeholder row in the library list that turns into the sound, or keeps the reason with Retry and Remove if it fails. New sounds fade into the list.
+- Putting a sound in or out of the mix now eases its knob ring on and off instead of snapping.
+- Installing, updating or removing a plugin now happens on its own button: Installing, then a green check with Installed, or a short reason in soft red if it fails.
+- Presets > Import now works in place: the button shows Importing, then Imported to Presets, or the reason in soft red when a file is not a preset.
+- The running sleep timer is now an amber ring round the moon that closes as the time runs out; hover the moon for the exact time left.
 - **New: About has a Licenses entry, and the Privacy page is more exact.** Licenses lists the third-party software Noctívago includes and each license. Privacy now also covers link imports, Community keys and names, and what Copy logs and Report a bug do.
 - **Fixed: a sound taken out of a preset's mix shows and keeps its preset settings in Remix.** Remix used to show it with its default settings while the Mixer played the preset's own, and saving changed the defaults, which were lost when the sound came back. Now Remix shows the preset's settings, and saving changes only that preset's copy.
 
