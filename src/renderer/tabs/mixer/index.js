@@ -28,6 +28,9 @@ import { notify } from '../../core/Notifications.js'
 import { history } from '../../core/history.js'
 import { mountAddSound, setToolbarHandlers, updateToolbar } from '../../toolbar/index.jsx'
 import { showPresetPill, presetPillState } from '../../toolbar/presetPill.js'
+import { morphButton } from '../../ui/morphButton.js'
+import { pendingAdd, onPendingAdd, retryPendingAdd, removePendingAdd } from '../../core/pendingAdd.js'
+import { importResultLabel } from '../../ui/domain/morphStates.js'
 
 const api = window.noctivago
 const engine = new AudioEngine()
@@ -375,7 +378,7 @@ function renderRail() {
   if (state.railTag && !library.some((e) => e.tags?.includes(state.railTag))) state.railTag = null
   els.railTagChip.classList.toggle('hidden', !state.railTag || state.railScope === 'Tags')
   els.railTagChip.querySelector('span').textContent = state.railTag ? `Tag: ${state.railTag}` : ''
-  renderRailList(els.railList, rows, { emptyText, onToggle: toggleIncludedFromCenter, onToggleGroup: toggleGroupInMix, onPickTag: pickRailTag, selectedKey: state.railSelected, onSelect: selectRailRow })
+  renderRailList(els.railList, rows, { emptyText, pending: pendingAdd(), onRetry: retryPendingAdd, onRemove: removePendingAdd, onToggle: toggleIncludedFromCenter, onToggleGroup: toggleGroupInMix, onPickTag: pickRailTag, selectedKey: state.railSelected, onSelect: selectRailRow })
 }
 
 // Clicking a rail row only selects it: the preview loads it (and keeps
@@ -574,7 +577,7 @@ async function openSoundContextMenu(id, evt) {
     showInFolder: () => api.library.showInFolder(id),
     remove: () => removeSound(id)
   }
-  const toItem = (item) => (item.separator ? item : { label: item.label, icon: item.icon, disabled: item.disabled, onClick: actions[item.action] })
+  const toItem = (item) => (item.separator ? item : { label: item.label, icon: item.icon, hint: item.hint, danger: item.danger, disabled: item.disabled, onClick: actions[item.action] })
   const menuState = {
     status: entry.status,
     loading: state.loading.has(id),
@@ -2496,12 +2499,15 @@ function openImportDialog(analysis) {
   showModal(els.presetImportDialog)
 }
 
+// Import works in place (micro-interactions mock, row "Import a preset"): a bad file shows the reason on the button.
+const importMorph = morphButton(els.importPresetBtn)
+
 els.importPresetBtn.addEventListener('click', async () => {
+  if (importMorph.state !== 'rest') return
   const result = await api.presets.pickImport()
   if (result.canceled) return
   if (!result.ok) {
-    els.presetSaveHint.classList.remove('ok')
-    els.presetSaveHint.textContent = result.error ?? 'Could not read that preset file.'
+    importMorph.fail(result.error ?? 'Not a Noctívago preset')
     return
   }
   openImportDialog(result)
@@ -2544,6 +2550,7 @@ els.presetImportConfirm.addEventListener('click', async () => {
   if (!anyResolvable) return
   els.presetImportConfirm.disabled = true
   els.presetImportStatus.textContent = 'Adding sounds…'
+  importMorph.working('Importing')
   const result = await api.presets.finalizeImport({
     importSessionId: importAnalysis.importSessionId ?? null,
     name: importAnalysis.name,
@@ -2555,10 +2562,8 @@ els.presetImportConfirm.addEventListener('click', async () => {
   hideModal(els.presetImportDialog)
   await refreshList()
   await refreshPresetList()
-  els.presetSaveHint.classList.toggle('ok', Boolean(result.ok))
-  els.presetSaveHint.textContent = result.ok
-    ? `Preset imported — ${result.soundCount} sound${result.soundCount === 1 ? '' : 's'}${result.failedCount ? ` (${result.failedCount} couldn't be added)` : ''}.`
-    : result.error ?? 'Import failed.'
+  const outcome = importResultLabel(result)
+  importMorph[outcome.state](outcome.text)
   window.dispatchEvent(new CustomEvent('noctivago:preset-import-finished', { detail: { result } }))
 })
 
@@ -2854,6 +2859,8 @@ export function mount(container) {
   // already established.
   document.addEventListener('library:recorded', refreshList)
 document.addEventListener('library:linked', refreshList)
+// A sound being added from a link shows as a placeholder row in the rail (core/pendingAdd.js).
+onPendingAdd(() => renderRail())
   // See applySolo's own comment for why this is a window event rather than a
   // direct call - Remix's Solo button dispatches { soundId, active }.
   window.addEventListener('noctivago:solo', (e) => {
@@ -2943,6 +2950,18 @@ document.addEventListener('library:linked', refreshList)
       if (overrideBaseline) state.baselineById.set(soundId, { ...overrideBaseline, ...loopClipPatchFields(loopClip) })
     }
     if (presetId !== state.activePresetId) return
+    // Remix edited a sound that is out of the mix: only its parked copy
+    // changes (presets.js updatePresetSoundOverride), it stays out.
+    if (e.detail.parked) {
+      const parked = { ...state.activePresetRemovedOverrides }
+      if (overrides) parked[soundId] = overrides
+      else delete parked[soundId]
+      state.activePresetRemovedOverrides = parked
+      recomputeEffectiveLibrary()
+      const parkedEntry = state.library.find((s) => s.id === soundId)
+      if (parkedEntry) reconcileSource(parkedEntry)
+      return
+    }
     // Remix only writes an override for a sound the stored preset contains,
     // so a missing entry just means this copy is behind - add it rather than
     // drop the edit.

@@ -77,12 +77,25 @@ function buildMenu(x, y, items, { isSubmenu = false } = {}) {
     label.className = 'context-menu-label'
     label.textContent = item.label
     btn.appendChild(label)
+    if (item.danger) btn.classList.add('danger')
+    if (item.hint?.length) {
+      const hint = document.createElement('span')
+      hint.className = 'context-menu-hint'
+      for (const k of item.hint) {
+        const cap = document.createElement('kbd')
+        cap.className = 'kbd'
+        cap.textContent = k
+        hint.appendChild(cap)
+      }
+      btn.appendChild(hint)
+    }
     btn.disabled = Boolean(item.disabled)
     if (item.submenu) {
       btn.classList.add('context-menu-item-submenu')
       const open = () => {
         if (activeSubmenu?.owner !== btn) openSubmenu(menu, btn, item.submenu)
       }
+      btn.openSubmenu = open
       if (!item.disabled) {
         btn.addEventListener('mouseenter', open)
         btn.addEventListener('click', open)
@@ -102,8 +115,40 @@ function buildMenu(x, y, items, { isSubmenu = false } = {}) {
   return menu
 }
 
+// Up/Down move between enabled rows (wrapping), Right opens a submenu and
+// enters it, Left closes it and returns to its row. Enter and Space press the
+// focused row (native button behavior).
+function menuKey(evt) {
+  if (!['ArrowDown', 'ArrowUp', 'ArrowRight', 'ArrowLeft'].includes(evt.key)) return
+  const inSub = Boolean(activeSubmenu?.contains(document.activeElement))
+  const menu = inSub ? activeSubmenu : activeMenu
+  const rows = [...menu.querySelectorAll('.context-menu-item:not(:disabled)')]
+  if (evt.key === 'ArrowLeft') {
+    if (!inSub) return
+    evt.preventDefault()
+    const owner = activeSubmenu.owner
+    closeSubmenu()
+    owner?.focus()
+    return
+  }
+  if (evt.key === 'ArrowRight') {
+    const cur = document.activeElement
+    if (inSub || !cur?.openSubmenu || cur.disabled) return
+    evt.preventDefault()
+    cur.openSubmenu()
+    activeSubmenu?.querySelector('.context-menu-item:not(:disabled)')?.focus()
+    return
+  }
+  evt.preventDefault()
+  if (!rows.length) return
+  const step = evt.key === 'ArrowDown' ? 1 : -1
+  const at = rows.indexOf(document.activeElement)
+  rows[at === -1 ? (step === 1 ? 0 : rows.length - 1) : (at + step + rows.length) % rows.length].focus()
+}
+
 // items: array of { separator: true }, { label, icon, onClick, disabled },
-// or { label, icon, submenu: items, disabled } - icon is a menuIcons.js
+// or { label, icon, submenu: items, disabled }; optional danger: true (red row)
+// and hint: ['Del'] (key caps on the right) - icon is a menuIcons.js
 // name; submenus are one level deep, open on hover or click.
 export function openContextMenu(x, y, items) {
   closeContextMenu()
@@ -120,7 +165,16 @@ export function openContextMenu(x, y, items) {
       if (activeMenu && !activeMenu.contains(evt.target) && !activeSubmenu?.contains(evt.target)) closeContextMenu()
     }
     keyHandler = (evt) => {
-      if (evt.key === 'Escape') closeContextMenu()
+      if (evt.key === 'Escape') {
+        // Escape closes the submenu first, then the menu.
+        if (activeSubmenu) {
+          const owner = activeSubmenu.owner
+          closeSubmenu()
+          owner?.focus()
+        } else closeContextMenu()
+        return
+      }
+      menuKey(evt)
     }
     document.addEventListener('mousedown', outsideHandler)
     document.addEventListener('keydown', keyHandler)

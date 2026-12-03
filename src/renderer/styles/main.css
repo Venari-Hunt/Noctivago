@@ -49,6 +49,8 @@
   --radius-pill: 999px;
   --done-bg: #1f2a1e;
   --done-ink: #b9e3b4;
+  --fail-bg: #2c1d1a;
+  --fail-ink: #f0b4a6;
   --danger-ink: #f0907a;
   --danger-meter: #f28b82;
   --gold-ink: #d8c58b;
@@ -133,7 +135,7 @@ body {
   /* Desktop 2.0 step 13d (mock .ttl): name left, preset pill centered in the
      window, the right column left free for the window buttons. */
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) auto minmax(138px, 1fr);
   align-items: center;
   height: var(--title-bar-h);
   padding: 0 0 0 var(--space-3);
@@ -235,8 +237,9 @@ body {
   height: var(--control-h-sm);
   padding: 0 var(--space-2);
   border-radius: var(--radius-sm);
-  background: var(--danger-soft);
-  color: var(--danger);
+  background: transparent;
+  border: 1px solid var(--danger-ink);
+  color: var(--danger-ink);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -524,7 +527,7 @@ main {
   border-radius: 50%;
   background: var(--accent);
   border: 2px solid var(--bg);
-  box-shadow: 0 0 0 1px var(--accent);
+  outline: 1px solid var(--accent); /* halo outside the gap: an outline, not a shadow ring */
   transition: transform 0.1s;
 }
 
@@ -701,7 +704,7 @@ button.mx-sw:disabled { cursor: default; }
 .mx-pair { display: inline-flex; border-radius: var(--radius); background: var(--surface); }
 .mx-pair .mx-ib { border-radius: 0; }
 .mx-pair .mx-ib:first-child { border-radius: var(--radius) 0 0 var(--radius); }
-.mx-pair .mx-ib:last-child { border-radius: 0 var(--radius) var(--radius) 0; box-shadow: inset 1px 0 0 var(--border); }
+.mx-pair .mx-ib:last-child { border-radius: 0 var(--radius) var(--radius) 0; border-left: 1px solid var(--border); }
 .mx-pair .mx-ib:hover:not(:disabled) { background: var(--surface-alt); }
 .mx-ib:disabled { cursor: default; opacity: .45; }
 .mx-ib:disabled:hover { background: none; color: var(--text-dim); }
@@ -1195,7 +1198,8 @@ button.mx-sw:disabled { cursor: default; }
 
 /* Desktop 2.0 step 18, mock .tile.lost: the card reads as a problem with a fix. */
 .sound-row-missing {
-  box-shadow: inset 0 0 0 2px var(--warn-edge);
+  outline: 2px solid var(--warn-edge); /* inside edge without moving the content */
+  outline-offset: -2px;
   justify-content: center;
   min-height: 188px;
   cursor: default;
@@ -1558,6 +1562,9 @@ button.mx-sw:disabled { cursor: default; }
 }
 
 .preset-pill {
+  border: 0;
+  padding: 0;
+  font: inherit;
   position: relative;
   height: 36px;
   border-radius: var(--radius-pill);
@@ -1587,8 +1594,8 @@ button.mx-sw:disabled { cursor: default; }
 }
 
 .preset-pill.done {
-  background: var(--done-bg);
-  color: var(--done-ink);
+  background: var(--surface-alt);
+  color: var(--text);
 }
 
 .pill-row {
@@ -1648,6 +1655,7 @@ button.mx-sw:disabled { cursor: default; }
   font-weight: 600;
   font-size: 12px;
   cursor: pointer;
+  background: transparent;
 }
 
 .pill-btn svg {
@@ -1658,7 +1666,6 @@ button.mx-sw:disabled { cursor: default; }
 .pill-btn.neg {
   margin-left: var(--space-1);
   color: var(--danger-ink);
-  background: rgba(240, 144, 122, 0.1);
 }
 
 .pill-btn.neg:hover {
@@ -1667,7 +1674,6 @@ button.mx-sw:disabled { cursor: default; }
 
 .pill-btn.pos {
   color: var(--success-ink);
-  background: rgba(159, 212, 154, 0.14);
 }
 
 .pill-btn.pos:hover {
@@ -1954,10 +1960,44 @@ button.mx-sw:disabled { cursor: default; }
 }
 
 .context-menu-item-submenu::after {
-  content: '▸';
+  content: '';
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-left: auto;
+  background: var(--text-dim);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 3.5L10.5 8 6 12.5'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 3.5L10.5 8 6 12.5'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+.context-menu-item:focus-visible:not(:disabled) {
+  background: var(--surface-hover);
+  outline: none;
+}
+
+.context-menu-hint {
   margin-left: auto;
   padding-left: var(--space-3);
+  display: inline-flex;
+  gap: 2px;
+}
+
+.context-menu-hint .kbd {
+  min-width: 20px;
+  height: 20px;
+  line-height: 20px;
+  font-size: 11px;
   color: var(--text-dim);
+}
+
+.context-menu-item.danger,
+.context-menu-item.danger .context-menu-icon {
+  color: var(--danger-ink);
+}
+
+.context-menu-item.danger:hover:not(:disabled),
+.context-menu-item.danger:focus-visible:not(:disabled) {
+  background: var(--danger-soft);
 }
 
 .context-menu-item:disabled {
@@ -2116,11 +2156,39 @@ button.mx-sw:disabled { cursor: default; }
   gap: var(--space-2);
 }
 
-.sleep-timer-remaining {
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-  color: var(--text-dim);
-  cursor: pointer;
+/* Running sleep timer: amber moon, and an amber ring round it whose length is the share of the
+   timer still to run (owner, 2026-11-21). It drains with a linear tick, one step a second. */
+.sleep-running {
+  position: relative;
+  color: var(--accent);
+}
+
+.sleep-ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+  pointer-events: none;
+}
+
+.sleep-ring circle {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-dasharray: 100;
+  transition: stroke-dashoffset 1s linear;
+}
+
+.toolbar .sleep-open .sleep-ring circle {
+  stroke: currentColor;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sleep-ring circle {
+    transition: none;
+  }
 }
 
 /* Sleep timer: a ruler popover above the player's moon (approved mock "sleep" / "sleeprun"). */
@@ -2591,7 +2659,7 @@ button.mx-sw:disabled { cursor: default; }
 
 .level-meter.clipped {
   border-color: var(--danger);
-  box-shadow: 0 0 0 1px var(--danger);
+  outline: 1px solid var(--danger); /* thicker red edge without changing size */
 }
 
 .level-meter.clipped .level-meter-fill {
@@ -2600,7 +2668,7 @@ button.mx-sw:disabled { cursor: default; }
 
 .sound-row-group-line.clipped i {
   background: var(--danger);
-  box-shadow: 0 0 0 3px rgb(255 107 107 / 0.35);
+  outline: 3px solid rgb(255 107 107 / 0.35); /* glow ring around the dot */
 }
 
 .sound-row-group-line.clipped b {
@@ -3671,7 +3739,8 @@ a.btn {
   right: 0;
   bottom: 0;
   border-radius: var(--radius) var(--radius) 0 0;
-  box-shadow: 0 0 0 1px var(--border), 0 24px 64px rgb(0 0 0 / 0.5);
+  border: 1px solid var(--border);
+  box-shadow: 0 24px 64px rgb(0 0 0 / 0.5);
   animation: presets-rise 180ms ease-out;
   grid-template-columns: auto minmax(0, 1fr) auto;
   grid-template-areas:
@@ -3789,7 +3858,8 @@ a.btn {
 }
 
 .pcard.cur {
-  box-shadow: inset 0 0 0 2px var(--accent);
+  outline: 2px solid var(--accent); /* inside edge without moving the content */
+  outline-offset: -2px;
 }
 
 .pcard-corner {
@@ -4123,4 +4193,214 @@ a.btn {
   font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.04em;
+}
+
+/* Micro-interactions (ui/morphButton.js, any button or chip, plugin buttons included; approved mock mock-noctivago-micro.html): a button that
+   morphs in place through working, progress, done, failed and canceled. Same rows, timing and
+   colors as the preset pill: width eases, each state centered, the old one fades out under it. */
+:is(button, span).morph {
+  position: relative;
+  overflow: hidden;
+  padding: 0;
+  min-width: var(--space-6);
+  transition: width 280ms cubic-bezier(0.2, 0.8, 0.2, 1), background-color 200ms, color 200ms;
+}
+
+.morph-row {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-3);
+  white-space: nowrap;
+  opacity: 1;
+  transition: opacity 200ms ease-out;
+}
+
+.morph-row.in {
+  opacity: 0;
+}
+
+.morph-row.out {
+  opacity: 0;
+  transition-duration: 160ms;
+}
+
+:is(button, span).morph.busy,
+:is(button, span).morph.undone {
+  background: var(--surface-alt);
+  color: var(--text-dim);
+  cursor: default;
+}
+
+:is(button, span).morph.busy {
+  color: var(--text);
+}
+
+:is(button, span).morph.done,
+:is(button, span).morph.fail {
+  background: var(--surface-alt);
+  color: var(--text);
+}
+
+.morph-bad {
+  display: inline-flex;
+  color: var(--danger-ink);
+}
+
+.morph-bar {
+  position: relative;
+  width: 64px;
+  height: 4px;
+  flex: none;
+  border-radius: var(--radius-pill);
+  background: var(--surface-hover);
+  overflow: hidden;
+}
+
+.morph-bar i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--v, 0%);
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  transition: width 200ms linear;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(button, span).morph,
+  .morph-row,
+  .morph-bar i {
+    transition-duration: 1ms;
+  }
+}
+
+/* A fieldset that only groups controls so they can be disabled together (MorphChip's first 400 ms). */
+fieldset.morph-wait.contents {
+  display: contents;
+}
+
+fieldset.morph-wait {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+/* Sound in or out of the mix (micro-interactions mock, row "Sound in or out of the mix"): the
+   knob ring lights in 220 ms and goes dark a little faster, 170 ms. Only color moves: it happens
+   many times a night. The ring's length (dasharray) never animates, so dragging stays direct. */
+.knob-value,
+.knob-mid,
+.sound-row-name {
+  transition: stroke 170ms ease-out, color 170ms ease-out;
+}
+
+.sound-row-on .knob-value,
+.sound-row-on .knob-mid,
+.sound-row-on .sound-row-name {
+  transition-duration: 220ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .knob-value,
+  .knob-mid,
+  .sound-row-name {
+    transition: none;
+  }
+}
+
+/* Add a sound (micro-interactions mock): the placeholder row in the library rail, and any new row
+   arriving (fade + scale from .95 in 240 ms, ease-out). */
+.mx-item.arrive {
+  animation: mx-arrive 240ms ease-out;
+}
+
+@keyframes mx-arrive {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+}
+
+.mx-pending {
+  cursor: default;
+}
+
+.mx-pending .mx-txt b {
+  color: var(--text);
+}
+
+.mx-pending.fail {
+  flex-wrap: wrap;
+  row-gap: var(--space-2);
+}
+
+.mx-pending.fail .mx-txt small {
+  color: var(--danger-ink);
+  white-space: normal;
+}
+
+/* The failure's buttons sit on their own line under the reason, lined up with the text. */
+.mx-pending.fail .mx-pending-acts {
+  flex-basis: 100%;
+  padding-left: calc(var(--space-6) + var(--space-3)); /* thumb (40) + gap */
+}
+
+.mx-pending.done .mx-thumb {
+  background: var(--done-bg);
+}
+
+.mx-pending .mx-sw {
+  opacity: 1;
+}
+
+.mx-pending-acts {
+  display: flex;
+  gap: var(--space-1);
+  flex: none;
+}
+
+.mx-ring {
+  width: 28px;
+  height: 28px;
+  transform: rotate(-90deg);
+}
+
+.mx-ring circle {
+  fill: none;
+  stroke-width: 4;
+}
+
+.mx-ring .t {
+  stroke: var(--surface-hover);
+}
+
+.mx-ring .v {
+  stroke: var(--accent);
+  stroke-dasharray: 100;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 200ms linear;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mx-item.arrive {
+    animation: none;
+  }
+}
+
+/* A tab's job percent (TabHost.setProgress): only while another tab is in front. */
+.tab-progress {
+  display: none;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+}
+
+.tab-button.has-progress:not(.tab-button-active) .tab-progress {
+  display: inline;
 }

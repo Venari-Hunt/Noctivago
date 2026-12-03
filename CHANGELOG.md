@@ -13,8 +13,20 @@ merged into `ui-redesign` adds a bullet there, newest first, so the Nightly
 ## v2.0.0 — Desktop 2.0 (Nightly, in progress)
 
 - **Fixed: Composite keeps muted layers when you reopen a sound.** Make sound used to drop a muted layer from the saved layers, so it was gone when you opened the composite again. The app now saves it (still left out of the sound itself), so it comes back muted. Needs the matching Composite update.
+- Remix Trim: Save segment as new now has an end-to-end test (new sound, only the trimmed part, original untouched).
+- Community Share works in place: Packing sounds, Uploading with a bar and the percent, then Shared, or a short reason in soft red.
+- A running export shows its percent on the Export tab while you are on another tab.
+- Add from link no longer holds the dialog open: the download fills a placeholder row in the library list that turns into the sound, or keeps the reason with Retry and Remove if it fails. New sounds fade into the list.
+- Putting a sound in or out of the mix now eases its knob ring on and off instead of snapping.
+- Installing, updating or removing a plugin now happens on its own button: Installing, then a green check with Installed, or a short reason in soft red if it fails.
+- Presets > Import now works in place: the button shows Importing, then Imported to Presets, or the reason in soft red when a file is not a preset.
+- The running sleep timer is now an amber ring round the moon that closes as the time runs out; hover the moon for the exact time left.
+- **New: About has a Licenses entry, and the Privacy page is more exact.** Licenses lists the third-party software Noctívago includes and each license. Privacy now also covers link imports, Community keys and names, and what Copy logs and Report a bug do.
+- **Fixed: a sound taken out of a preset's mix shows and keeps its preset settings in Remix.** Remix used to show it with its default settings while the Mixer played the preset's own, and saving changed the defaults, which were lost when the sound came back. Now Remix shows the preset's settings, and saving changes only that preset's copy.
+
 - **Changed: each feature has its own name.** The Remix view is "Spectral repair", the EQ graph modes are "Analyzer", "Both" and "Heatmap" (with "Analyzer reads: Before / After / Both"), and the Export video style is "Spectrogram".
 
+- **New: the noise sample shows on the Remix waveform.** The stretch Noise reduction learns from is drawn as a shaded band on the Trim waveform. Drag it to a new spot and the sample moves there (it keeps its length, and Noise reduction turns on). "Show sample on waveform" in the Noise reduction card hides or shows it.
 - **New: Noise reduction shows what it learned.** Under the Sample from / to fields, a small curve draws the noise profile (how loud the noise is at each pitch, low to high) and redraws when you move the sample. Raise Strength past 24 dB and a note warns the sound can turn watery. The reduction itself is unchanged.
 - **New: Shift adds and Alt cuts with Box and Lasso, and Repair opens on the Brush.** With a shape picked, hold Shift while dragging a box or loop to join it into that shape (it keeps its number and level), or Alt to cut the region out of it (a cut through the middle gives two shapes; cutting it all away removes it). With nothing picked, Shift draws as usual and Alt does nothing. The hint line under the canvas says so for each tool.
 
