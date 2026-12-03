@@ -577,7 +577,7 @@ async function openSoundContextMenu(id, evt) {
     showInFolder: () => api.library.showInFolder(id),
     remove: () => removeSound(id)
   }
-  const toItem = (item) => (item.separator ? item : { label: item.label, icon: item.icon, disabled: item.disabled, onClick: actions[item.action] })
+  const toItem = (item) => (item.separator ? item : { label: item.label, icon: item.icon, hint: item.hint, danger: item.danger, disabled: item.disabled, onClick: actions[item.action] })
   const menuState = {
     status: entry.status,
     loading: state.loading.has(id),
