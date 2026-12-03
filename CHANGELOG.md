@@ -12,6 +12,7 @@ merged into `ui-redesign` adds a bullet there, newest first, so the Nightly
 
 ## v2.0.0 — Desktop 2.0 (Nightly, in progress)
 
+- **Fixed: Composite keeps muted layers when you reopen a sound.** Make sound used to drop a muted layer from the saved layers, so it was gone when you opened the composite again. The app now saves it (still left out of the sound itself), so it comes back muted. Needs the matching Composite update.
 - Remix Trim: Save segment as new now has an end-to-end test (new sound, only the trimmed part, original untouched).
 - Community Share works in place: Packing sounds, Uploading with a bar and the percent, then Shared, or a short reason in soft red.
 - A running export shows its percent on the Export tab while you are on another tab.
