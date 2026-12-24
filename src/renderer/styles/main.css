@@ -49,6 +49,8 @@
 ::-webkit-scrollbar { width: var(--scrollbar); height: var(--scrollbar); background: transparent; }
 ::-webkit-scrollbar-button, ::-webkit-scrollbar-corner, ::-webkit-scrollbar-track { display: none; background: transparent; }
 ::-webkit-scrollbar-thumb { background: transparent; border-radius: 999px; }
+/* Looks useless, isn't: Chromium repaints the bar when its scroller is hovered only if the bar itself has a :hover rule. */
+*:hover::-webkit-scrollbar { background: transparent; }
 *:hover::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--text) 14%, transparent); }
 ::-webkit-scrollbar-thumb:hover, ::-webkit-scrollbar-thumb:active { background: color-mix(in srgb, var(--text) 30%, transparent); }
 @supports not selector(::-webkit-scrollbar) {
