@@ -42,25 +42,17 @@
   box-sizing: border-box;
 }
 
-/* Thin, low-opacity scrollbars that brighten on hover (owner: "The app is
-   really crowded with scrolling bars"). Unscoped so every scroll area,
-   plugin panes included, gets them. */
-::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
-}
-
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.08);
-  border-radius: 8px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.22);
+/* Shared scrollbar block (design rule L10, owner 2026-12-22: "the scrolling bars keep messing up the spacing and looks of every
+   app"): 6px, no arrows, no track, the thumb shows only while its scroller is hovered. Never add scrollbar-width or
+   scrollbar-color for Chromium: it then ignores these rules and draws its own wider bar. */
+:root { --scrollbar: 6px; }
+::-webkit-scrollbar { width: var(--scrollbar); height: var(--scrollbar); background: transparent; }
+::-webkit-scrollbar-button, ::-webkit-scrollbar-corner, ::-webkit-scrollbar-track { display: none; background: transparent; }
+::-webkit-scrollbar-thumb { background: transparent; border-radius: 999px; }
+*:hover::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--text) 14%, transparent); }
+::-webkit-scrollbar-thumb:hover, ::-webkit-scrollbar-thumb:active { background: color-mix(in srgb, var(--text) 30%, transparent); }
+@supports not selector(::-webkit-scrollbar) {
+  * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--text) 14%, transparent) transparent; }
 }
 
 ::selection {
