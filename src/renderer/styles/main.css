@@ -75,25 +75,19 @@
   box-sizing: border-box;
 }
 
-/* Thin, low-opacity scrollbars that brighten on hover (owner: "The app is
-   really crowded with scrolling bars"). Unscoped so every scroll area,
-   plugin panes included, gets them. */
-::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
-}
-
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.08);
-  border-radius: var(--radius);
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.22);
+/* Shared scrollbar block (design rule L10, owner 2026-12-22: "the scrolling bars keep messing up the spacing and looks of every
+   app"): 6px, no arrows, no track, the thumb shows only while its scroller is hovered. Never add scrollbar-width or
+   scrollbar-color for Chromium: it then ignores these rules and draws its own wider bar. */
+:root { --scrollbar: 6px; }
+::-webkit-scrollbar { width: var(--scrollbar); height: var(--scrollbar); background: transparent; }
+::-webkit-scrollbar-button, ::-webkit-scrollbar-corner, ::-webkit-scrollbar-track { display: none; background: transparent; }
+::-webkit-scrollbar-thumb { background: transparent; border-radius: var(--radius-pill); }
+/* Looks useless, isn't: Chromium repaints the bar when its scroller is hovered only if the bar itself has a :hover rule. */
+*:hover::-webkit-scrollbar { background: transparent; }
+*:hover::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--text) 14%, transparent); }
+::-webkit-scrollbar-thumb:hover, ::-webkit-scrollbar-thumb:active { background: color-mix(in srgb, var(--text) 30%, transparent); }
+@supports not selector(::-webkit-scrollbar) {
+  * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--text) 14%, transparent) transparent; }
 }
 
 ::selection {
@@ -636,7 +630,7 @@ main:has(> .tab-panel:not(.hidden) .mx-studio) { padding: var(--space-2); overfl
 .mx-search { display: flex; align-items: center; gap: var(--space-2); height: 36px; margin: 0 var(--space-1); padding: 0 var(--space-3); border-radius: var(--radius-sm); background: var(--surface); color: var(--text-dim); }
 .mx-search input { flex: 1; min-width: 0; height: 100%; padding: 0; background: none; border: 0; outline: 0; color: var(--text); font: inherit; }
 .mx-search:has(input:focus-visible) { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-.mx-list { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 2px; scrollbar-width: thin; }
+.mx-list { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 2px; }
 /* Sound and group rows: the select button (thumb + text), then the in-mix
    button at the end. Tag rows stay one button. */
 .mx-item { display: flex; align-items: center; gap: var(--space-3); width: 100%; padding: var(--space-2); border: 0; border-radius: var(--radius-sm); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
@@ -692,7 +686,7 @@ button.mx-sw:disabled { cursor: default; }
    meta 20; the actions share the title row, their right edge = the tabs'
    and the Sorting field's. The card area scrolls on its own, its scrollbar
    hugging the pane edge. */
-.mx-center { --sb: 10px; container: mx-center / inline-size; position: relative; display: flex; flex-direction: column; gap: var(--space-4); overflow: hidden; padding: var(--space-4) calc(var(--space-5) + var(--sb)) 0 var(--space-5); }
+.mx-center { --sb: var(--scrollbar); container: mx-center / inline-size; position: relative; display: flex; flex-direction: column; gap: var(--space-4); overflow: hidden; padding: var(--space-4) calc(var(--space-5) + var(--sb)) 0 var(--space-5); }
 .mx-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: 16px 40px 20px; column-gap: var(--space-5); flex: none; }
 .mx-kind { grid-column: 1; grid-row: 1; color: var(--text-dim); font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
 .mx-title { grid-column: 1; grid-row: 2; align-self: center; margin: 0; font-size: 28px; line-height: 36px; font-weight: 700; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -716,7 +710,7 @@ button.mx-sw:disabled { cursor: default; }
 .mx-tabs-r { flex: none; margin-left: auto; display: flex; align-items: center; gap: var(--space-2); }
 .mx-sort-lbl { font-size: 12px; color: var(--text-dim); }
 .mx-tabs-r .mx-sort { width: 117px; height: 32px; padding: 0 calc(var(--space-5) + var(--space-1)) 0 var(--space-3); border: 0; border-radius: var(--radius); background-color: var(--surface-alt); background-position: right 8px center; font-size: 14px; }
-.mx-cards { flex: 1; min-height: 0; overflow: auto; margin-right: calc(-1 * var(--space-5) - var(--sb)); padding: var(--space-1) var(--space-5) var(--space-5) 0; scrollbar-gutter: stable; scrollbar-width: thin; display: flex; flex-direction: column; }
+.mx-cards { flex: 1; min-height: 0; overflow: auto; margin-right: calc(-1 * var(--space-5) - var(--sb)); padding: var(--space-1) var(--space-5) var(--space-5) 0; scrollbar-gutter: stable; display: flex; flex-direction: column; }
 .mx-cards .sound-list { grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); justify-content: stretch; column-gap: var(--space-3); row-gap: var(--space-3); }
 .mx-cards .sound-list .sound-group-header { margin: var(--space-2) 0 calc(-1 * var(--space-1)); padding: 0; text-align: left; display: flex; align-items: center; gap: var(--space-2); }
 .mx-cards .sound-list .sound-group-header:first-child { margin-top: 0; }
@@ -726,11 +720,10 @@ button.mx-sw:disabled { cursor: default; }
 .mx-cards .mx-empty { flex: 1; }
 .mx-empty .mx-empty-mix { margin: 0; max-width: 320px; text-align: center; color: var(--text-dim); font-size: 14px; line-height: 20px; }
 .mx-empty .mx-empty-mix b { display: block; margin-bottom: var(--space-1); color: var(--text); font-size: 16px; }
-/* Below 1024 the Sort and Group words go (the selects keep their aria-label)
-   so the selects show their whole value. */
-@media (max-width: 1024px) {
-  .mx-order-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-}
+/* The rail is 280px at every window size, too narrow for the Sort and Group
+   words plus a whole value ("Name (A-Z", "No grou"), so the words are only
+   for screen readers. */
+.mx-order-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* Short windows: the preview module gives its height to the list. */
 @media (max-height: 620px) {
   .mx-prev { display: none; }
@@ -2927,9 +2920,14 @@ h2.gh.l {
   padding-inline: var(--space-3);
   border: 0;
   border-radius: var(--radius);
-  background: var(--surface-alt);
+  /* background-color, not the shorthand: that one also clears the select's arrow image. */
+  background-color: var(--surface-alt);
   color: var(--text);
   font-size: 13px;
+}
+
+.settings-item-control select {
+  padding-right: var(--select-arrow-room);
 }
 
 .settings-item-control .preset-view-seg {
@@ -3350,7 +3348,6 @@ a.btn {
     position: static;
     flex-direction: row;
     overflow-x: auto;
-    scrollbar-width: thin;
   }
 
   .subnav {
@@ -3765,7 +3762,6 @@ a.btn {
   padding: var(--space-2) var(--space-5) var(--space-4) 0;
   margin-right: calc(-1 * var(--space-4));
   overflow-x: auto;
-  scrollbar-width: thin;
 }
 
 .presets-host[data-view='rail'] .pcard {
