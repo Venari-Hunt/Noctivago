@@ -85,3 +85,4 @@ ICLA) and has not been reviewed by a lawyer. It's intended to be clear
 and fair, not to catch anyone out — if anything in it seems unclear or
 concerning, please open an issue before signing and it'll be discussed
 and clarified.*
+
