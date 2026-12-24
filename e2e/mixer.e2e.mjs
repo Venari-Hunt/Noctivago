@@ -140,12 +140,12 @@ describe('Mixer', () => {
     assert.equal(await vol.inputValue(), '0.3')
   })
 
-  test('without Undo the sound is gone for good after the toast closes (6 s)', async () => {
+  test('without Undo the sound is gone for good after the toast closes (15 s)', async () => {
     await page.mouse.move(5, 5) // hovering a toast pauses its timer
     await rows().locator('.sound-row-remove').click()
     await page.mouse.move(5, 5)
     const toast = page.locator('.notify', { hasText: 'Deleted "E2E tone"' })
-    await toast.waitFor({ state: 'detached', timeout: 12000 })
+    await toast.waitFor({ state: 'detached', timeout: 20000 })
     const names = await page.evaluate(() => window.noctivago.library.list().then((l) => l.map((e) => e.name)))
     assert.ok(!names.includes('E2E tone'))
     assert.equal(await rows().count(), 0)

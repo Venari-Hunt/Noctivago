@@ -12,6 +12,8 @@ merged into `ui-redesign` adds a bullet there, newest first, so the Nightly
 
 ## v2.0.0 — Desktop 2.0 (Nightly, in progress)
 
+- **Fixed: scrollbars are thin and quiet everywhere.** They show only while the mouse is over that list, never take a wide strip, and no longer show arrow buttons (Remix and Composite included).
+- **Fixed: dropdowns show their whole text and their arrow.** The library Sort and Group menus no longer cut "Name (A-Z)" and "No grouping"; Output device and the Browse Sounds menus have their arrow back.
 - **Changed: Composite is laid out in four rows with an inspector, and the timeline zooms.** Pick or start a composite and Make sound across the top; Preview, the time and zoom under it; layers and their clips in the middle; Add layer and an overview strip at the bottom. A layer's sound and volume, a clip's timing and the composite's name sit in a panel on the right. Zoom with the slider, the plus and minus buttons or Ctrl and the mouse wheel (around the pointer), press Fit to see it all, scroll sideways with the wheel or by dragging the overview box, click the ruler to move the playhead, and watch the playhead move during Preview.
 - **Fixed: Composite keeps muted layers when you reopen a sound.** Make sound used to drop a muted layer from the saved layers, so it was gone when you opened the composite again. The app now saves it (still left out of the sound itself), so it comes back muted. Needs the matching Composite update.
 - Remix Trim: Save segment as new now has an end-to-end test (new sound, only the trimmed part, original untouched).
