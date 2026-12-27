@@ -10,8 +10,8 @@
 // In both copies: sleep timer auto-start, app updates and plugin updates are
 // off, and community.json (your Community author key) is left out, so
 // nothing you do there can touch your public uploads. The new copy gets the
-// 2.0 plugin builds from %APPDATA%\noctivago-dev\plugins. The old window is
-// muted, so only the new one plays.
+// 2.0 plugin builds from ../noctivago-plugin-repos, copied again on every run.
+// The old window is muted, so only the new one plays.
 import { execSync, spawn } from 'node:child_process'
 import { createRequire } from 'node:module'
 import fs from 'node:fs'
@@ -23,7 +23,8 @@ const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const oldDir = path.resolve(repo, '../noctivago-audit-old')
 const appData = process.env.APPDATA
 const REAL = path.join(appData, 'noctivago')
-const DEV_PLUGINS = path.join(appData, 'noctivago-dev', 'plugins')
+const PLUGIN_REPOS = path.resolve(repo, '../noctivago-plugin-repos')
+const PLUGINS = ['remix', 'export', 'composite', 'browse-sounds', 'community']
 const SKIP = new Set(['Cache', 'Code Cache', 'GPUCache', 'DawnGraphiteCache', 'DawnWebGPUCache', 'blob_storage', 'DevToolsActivePort', 'community.json', 'download-tmp', 'phone-export-tmp', 'recording-tmp', 'logs'])
 const fresh = process.argv.includes('--fresh')
 const launch = !process.argv.includes('--no-launch')
@@ -48,16 +49,23 @@ function ensureOldBuild() {
   if (!fs.existsSync(path.join(oldDir, 'out/main/index.js'))) run('npm run build', oldDir)
 }
 
-function makeProfile(name, pluginsFrom) {
+function refreshPlugins(profile) {
+  for (const id of PLUGINS) {
+    const from = path.join(PLUGIN_REPOS, `noctivago-${id}`)
+    if (!fs.existsSync(path.join(from, 'manifest.json'))) continue
+    const manifest = JSON.parse(fs.readFileSync(path.join(from, 'manifest.json'), 'utf8'))
+    const dest = path.join(profile, 'plugins', id)
+    fs.mkdirSync(dest, { recursive: true })
+    for (const f of ['manifest.json', manifest.main, manifest.styles].filter(Boolean)) fs.copyFileSync(path.join(from, f), path.join(dest, f))
+  }
+}
+
+function makeProfile(name) {
   const dest = path.join(appData, name)
   if (fs.existsSync(dest) && !fresh) return dest
   console.log(`Copying your profile to ${dest} …`)
   fs.rmSync(dest, { recursive: true, force: true })
   fs.cpSync(REAL, dest, { recursive: true, filter: (from) => !SKIP.has(path.relative(REAL, from).split(path.sep)[0]) })
-  if (pluginsFrom && fs.existsSync(pluginsFrom)) {
-    fs.rmSync(path.join(dest, 'plugins'), { recursive: true, force: true })
-    fs.cpSync(pluginsFrom, path.join(dest, 'plugins'), { recursive: true })
-  }
   const settingsFile = path.join(dest, 'settings.json')
   const settings = JSON.parse(fs.readFileSync(settingsFile, 'utf8'))
   Object.assign(settings, { sleepTimerAutoStart: false, autoUpdateEnabled: false, autoInstallUpdates: false, autoUpdatePlugins: false })
@@ -74,7 +82,7 @@ function start(dir, profile, extraArgs = []) {
 ensureOldBuild()
 run('npm run build', repo)
 makeProfile('noctivago-audit-old')
-makeProfile('noctivago-audit-new', DEV_PLUGINS)
+refreshPlugins(makeProfile('noctivago-audit-new'))
 if (launch) {
   start(oldDir, 'noctivago-audit-old', ['--mute-audio'])
   start(repo, 'noctivago-audit-new')
