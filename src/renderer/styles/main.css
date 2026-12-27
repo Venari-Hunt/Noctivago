@@ -1892,7 +1892,7 @@ button.mx-sw:disabled { cursor: default; }
    style.left/top at open time. */
 .context-menu {
   position: fixed;
-  z-index: 40;
+  z-index: 70; /* above a toast (60): an open menu is what you are using */
   min-width: 180px;
   max-width: 280px;
   background: var(--surface-alt);

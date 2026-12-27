@@ -183,6 +183,8 @@ export function SoundRow({ entry, state, draggable, callbacks, allTags, editRequ
     const path = evt.nativeEvent.composedPath?.() ?? [evt.target]
     if (path.some((node) => node.matches?.(OWN_CLICK))) return
     if (state.selectMode) callbacks.onToggleSelect(entry.id)
+    // A double-click on the name renames; its two clicks must not pull the sound out of the mix.
+    else if (path.some((node) => node.matches?.('.sound-row-name'))) return
     else if (!missing && !state.loading) callbacks.onToggleIncluded(entry.id)
   }
   const playType = PLAY_TYPES[playTypeOf(entry)]

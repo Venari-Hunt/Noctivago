@@ -12,6 +12,8 @@ merged into `ui-redesign` adds a bullet there, newest first, so the Nightly
 
 ## v2.0.0 — Desktop 2.0 (Nightly, in progress)
 
+- **Fixed: renaming a sound by double-clicking its name no longer takes it out of the mix.**
+- **Fixed: a sound's right-click menu opens above the "Added" and "Removed" messages** instead of under them.
 - **Fixed: scrollbars are thin and quiet everywhere.** They show only while the mouse is over that list, never take a wide strip, and no longer show arrow buttons (Remix and Composite included).
 - **Fixed: dropdowns show their whole text and their arrow.** The library Sort and Group menus no longer cut "Name (A-Z)" and "No grouping"; Output device and the Browse Sounds menus have their arrow back.
 - **Changed: Composite is laid out in four rows with an inspector, and the timeline zooms.** Pick or start a composite and Make sound across the top; Preview, the time and zoom under it; layers and their clips in the middle; Add layer and an overview strip at the bottom. A layer's sound and volume, a clip's timing and the composite's name sit in a panel on the right. Zoom with the slider, the plus and minus buttons or Ctrl and the mouse wheel (around the pointer), press Fit to see it all, scroll sideways with the wheel or by dragging the overview box, click the ruler to move the playhead, and watch the playhead move during Preview.
