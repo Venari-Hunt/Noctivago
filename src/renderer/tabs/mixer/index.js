@@ -1212,6 +1212,19 @@ function effectiveVolume(id) {
   return state.mutedSounds.has(id) ? 0 : (state.volumes.get(id) ?? DEFAULT_VOLUME)
 }
 
+// True from a pause of the whole mix until something is played again. Sounds
+// load one after the other, so without it a pause in the middle of a preset
+// load (or the sleep timer firing then) only stopped the ones already started
+// and the rest began playing right after.
+let mixPaused = false
+
+function pauseMix() {
+  mixPaused = true
+  for (const id of [...state.playing]) stopPlayback(id)
+  render()
+}
+
+// If the mix is paused while the sound loads, it joins the mix without playing.
 async function startPlayback(id, entry) {
   state.errors.delete(id)
   state.loading.add(id)
@@ -1220,9 +1233,10 @@ async function startPlayback(id, entry) {
     const source = await getOrCreateSource(entry)
     if (!state.volumes.has(id)) state.volumes.set(id, entry.volume ?? DEFAULT_VOLUME)
     source.setVolume(effectiveVolume(id))
-    await source.play()
+    if (!mixPaused) await source.play()
     const newlyIncluded = !state.included.has(id)
-    state.playing.add(id)
+    if (mixPaused) source.pause()
+    else state.playing.add(id)
     state.included.add(id)
     persistIncluded(id, true)
     persistPlayingState()
@@ -1262,6 +1276,7 @@ async function toggleIncluded(id, { fromHistory = false } = {}) {
     return
   }
 
+  mixPaused = false
   await engine.resume()
   await startPlayback(id, entry)
   if (!fromHistory && state.included.has(id)) recordIncludedChange(id, entry.name, true)
@@ -1748,9 +1763,9 @@ async function relinkSound(id) {
 // window.noctivago.tray.onTogglePlayPause below.
 async function toggleGlobalPlayback() {
   if (state.playing.size > 0) {
-    for (const id of [...state.playing]) stopPlayback(id)
-    render()
+    pauseMix()
   } else {
+    mixPaused = false
     await engine.resume()
     for (const id of [...state.included]) {
       const entry = state.library.find((s) => s.id === id)
@@ -2359,6 +2374,7 @@ async function loadPresetInner(preset, { play = true } = {}) {
   // are gone from the mix - releasing it here avoids leaving unrelated
   // sounds from the newly-loaded preset stuck muted by a stale solo.
   if (state.soloedGroupId) releaseGroupSolo()
+  if (play) mixPaused = false
 
   const newIds = new Set(preset.sounds.map((s) => s.soundId))
 
@@ -2869,10 +2885,7 @@ onPendingAdd(() => renderRail())
   // The sleep timer (core/SleepTimer.js) dispatches this when its timer
   // elapses with the "stop all sounds" action - same DOM-event bridge, since
   // that core module has no import path into the Mixer's playback state.
-  window.addEventListener('noctivago:stop-all-playback', () => {
-    for (const id of [...state.playing]) stopPlayback(id)
-    render()
-  })
+  window.addEventListener('noctivago:stop-all-playback', pauseMix)
   // The Remix plugin's Sound mode dispatches this (debounced) whenever the
   // Fluctuation controls change, having already persisted the new value via
   // library.updateFluctuation. Patch the cached entry and reconcile just
@@ -3059,6 +3072,7 @@ onPendingAdd(() => renderRail())
     if (preset && joinedId && !state.included.has(joinedId)) {
       const entry = state.library.find((s) => s.id === joinedId)
       if (entry && entry.status !== 'missing') {
+        mixPaused = false
         startPlayback(joinedId, entry).catch((err) => console.error('Failed to auto-play newly grouped sound', entry.name, err))
       }
     }
