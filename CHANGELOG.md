@@ -12,6 +12,7 @@ merged into `ui-redesign` adds a bullet there, newest first, so the Nightly
 
 ## v2.0.0 — Desktop 2.0 (Nightly, in progress)
 
+- **Fixed: Pause and the sleep timer now stop the whole mix even while a preset is still loading.** Sounds that had not started yet used to begin playing right after.
 - **Fixed: renaming a sound by double-clicking its name no longer takes it out of the mix.**
 - **Fixed: a sound's right-click menu opens above the "Added" and "Removed" messages** instead of under them.
 - **Fixed: scrollbars are thin and quiet everywhere.** They show only while the mouse is over that list, never take a wide strip, and no longer show arrow buttons (Remix and Composite included).
