@@ -4,8 +4,8 @@
 const LOOK_MS = 20 * 1000
 // Runs fn after ms, and returns how to call it off. Waited out in the main
 // process: a window in the tray that has been silent for 5 minutes gets its own
-// timers once a minute only, which made a 40 second gap a minute long and an
-// hourly chime up to a minute late.
+// timers once a minute only, so an hourly chime could come up to a minute late.
+// (Gaps under 5 minutes were fine: every shot that is heard restarts the count.)
 function later(fn, ms) {
   const clock = globalThis.window?.noctivago?.clock
   if (!clock) {
