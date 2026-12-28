@@ -98,3 +98,28 @@ test('pruning keeps the newest three plus the newest of each schema', () => {
   const names = listSnapshots(dir).map((s) => s.meta.version)
   assert.deepEqual(names, ['2.0.1-nightly.5', '2.0.1-nightly.4', '2.0.1-nightly.3', '2.0.0'])
 })
+
+test('going back twice from the same version keeps both copies of the newer data', () => {
+  const dir = tmp()
+  write(dir, 'library.json', { n: 0 })
+  runDataGuard(dir, { version: '2.0.0', schema: 1 })
+  for (const n of [1, 2]) {
+    runDataGuard(dir, { version: '2.1.0', schema: 2 })
+    write(dir, 'library.json', { n })
+    runDataGuard(dir, { version: '2.0.0', schema: 1 })
+  }
+  const asides = listSnapshots(dir).filter((s) => s.meta.reason === 'set-aside')
+  assert.deepEqual(asides.map((s) => read(s.dir, 'library.json').n).sort(), [1, 2])
+})
+
+test('pruning counts only copies a downgrade can use, not the ones set aside', () => {
+  const dir = tmp()
+  write(dir, 'library.json', {})
+  takeSnapshot(dir, { version: '2.0.0', schema: 1, reason: 'upgrade' })
+  takeSnapshot(dir, { version: '2.1.0', schema: 2, reason: 'upgrade' })
+  for (let i = 1; i <= 3; i++) takeSnapshot(dir, { version: `2.2.${i}`, schema: 2, reason: 'set-aside' })
+  pruneSnapshots(dir, 1)
+  const kept = listSnapshots(dir)
+  assert.deepEqual(kept.filter((s) => s.meta.reason === 'upgrade').map((s) => s.meta.version), ['2.1.0', '2.0.0'])
+  assert.equal(kept.length, 5)
+})

@@ -99,10 +99,14 @@ function copyGuarded(from, to) {
 }
 
 // Copies the stores as they are now. `meta` says which app version and
-// schema wrote them, so a later downgrade can pick one it can read.
+// schema wrote them, so a later downgrade can pick one it can read. A
+// set-aside copy is the only one of its data, so it takes a name of its own
+// instead of replacing the one before it.
 export function takeSnapshot(userData, { version, schema, reason, now = new Date() }) {
-  const name = safeName(`${version}`) + (reason === 'set-aside' ? '-set-aside' : '')
-  const dir = path.join(userData, SNAPSHOT_DIR, name)
+  const base = safeName(`${version}`) + (reason === 'set-aside' ? '-set-aside' : '')
+  const at = (name) => path.join(userData, SNAPSHOT_DIR, name)
+  let dir = at(base)
+  if (reason === 'set-aside') for (let n = 2; fs.existsSync(dir); n++) dir = at(`${base}-${n}`)
   fs.rmSync(dir, { recursive: true, force: true })
   copyGuarded(userData, dir)
   writeJson(path.join(dir, 'snapshot.json'), { version, schema, reason, takenAt: now.toISOString() })
@@ -112,9 +116,10 @@ export function takeSnapshot(userData, { version, schema, reason, now = new Date
 // Keeps the newest KEEP_SNAPSHOTS, plus the newest snapshot of every schema,
 // so a run of Nightly updates can never push out the last copy an older
 // Stable is able to read. Set-aside copies (data a downgrade moved out of
-// the way) are kept too: they are the only copy of that data.
+// the way) are left alone and not counted: they are the only copy of that
+// data, and no downgrade restores them.
 export function pruneSnapshots(userData, keep = KEEP_SNAPSHOTS) {
-  const all = listSnapshots(userData)
+  const all = listSnapshots(userData).filter((s) => s.meta.reason !== 'set-aside')
   const keepNames = new Set(all.slice(0, keep).map((s) => s.name))
   const seenSchema = new Set()
   for (const s of all) {
@@ -122,7 +127,6 @@ export function pruneSnapshots(userData, keep = KEEP_SNAPSHOTS) {
       seenSchema.add(s.meta.schema)
       keepNames.add(s.name)
     }
-    if (s.meta.reason === 'set-aside') keepNames.add(s.name)
   }
   for (const s of all) if (!keepNames.has(s.name)) fs.rmSync(s.dir, { recursive: true, force: true })
 }
