@@ -4,7 +4,9 @@ import path from 'node:path'
 import crypto from 'node:crypto'
 import * as library from './library.js'
 import { listPresets, savePreset } from './presets.js'
-import { createZip, readZip, looksLikeZip } from './zip.js'
+import {
+  createZip, writeZipFile, looksLikeZip, bufferSource, openFileSource, readZipIndex, readZipEntry, extractZipEntry, MAX_ZIP_BYTES
+} from './zip.js'
 import { isFreesoundAvailable, getPreviewUrl } from './freesound/client.js'
 import { remapGroups, isFreesoundSource, pickOverridable } from './presetPortableCore.js'
 
@@ -38,10 +40,15 @@ export const PORTABLE_VERSION = 2
 const MANIFEST_NAME = 'preset.json'
 const AUDIO_DIR = 'audio'
 
-// Guards against a hostile bundle on import.
-const MAX_BUNDLE_BYTES = 1024 * 1024 * 1024 // 1 GB total
-const MAX_ENTRY_BYTES = 512 * 1024 * 1024
-const MAX_ENTRIES = 250
+// Guards against a hostile bundle on import. The size limits are for
+// compressed entries, which can grow without end when unpacked. The app stores
+// audio as it is, and that takes no more room out of the file than in it, so
+// every preset the app can export it can also import (they used to stop at
+// 512 MB a sound and 1 GB in all, on import only).
+const MAX_INFLATED_BYTES = 1024 * 1024 * 1024 // 1 GB total
+const MAX_INFLATED_ENTRY_BYTES = 512 * 1024 * 1024
+const MAX_MANIFEST_BYTES = 64 * 1024 * 1024
+const MAX_ENTRIES = 2000
 
 function portableSettingsFor(entry) {
   const settings = {}
@@ -148,54 +155,72 @@ export function packPortableBundle({ manifest, files }) {
   return { buffer: createZip(entries), totalBytes }
 }
 
+// Why this bundle cannot become one file, or null. Asked before the save
+// dialog, so nobody picks a name for a file that will not be written.
+export function bundleSizeError({ files }) {
+  const bytes = files.reduce((sum, f) => sum + (f.data?.length ?? fs.statSync(f.sourcePath).size), 0)
+  if (bytes < MAX_ZIP_BYTES - MAX_MANIFEST_BYTES) return null
+  return `This preset has ${(bytes / 1024 ** 3).toFixed(1)} GB of audio, and a preset file holds up to 4 GB.`
+}
+
 // Writes the bundle to outputPath. Always a zip now (even config-only - one
 // file inside); Phase-1 raw-JSON files still import fine (see below).
-export function writePortableBundle(bundle, outputPath) {
-  const { buffer, totalBytes } = packPortableBundle(bundle)
-  fs.writeFileSync(outputPath, buffer)
-  return { soundCount: bundle.manifest.sounds.length, audioCount: bundle.files.length, totalBytes }
+export async function writePortableBundle({ manifest, files }, outputPath) {
+  await writeZipFile(outputPath, [
+    { name: MANIFEST_NAME, data: Buffer.from(JSON.stringify(manifest, null, 2), 'utf8') },
+    ...files.map((f) => ({ name: f.zipName, data: f.data, path: f.sourcePath }))
+  ])
+  const totalBytes = files.reduce((sum, f) => sum + (f.data?.length ?? fs.statSync(f.sourcePath).size), 0)
+  return { soundCount: manifest.sounds.length, audioCount: files.length, totalBytes }
 }
 
 // Only honours entries directly inside `audio/` with a known audio extension
-// and no path trickery - everything else in the archive is ignored.
+// and no path trickery - everything else in the archive is ignored. Dots inside
+// a name are fine ("Storm...soft.wav"): without a slash they lead nowhere.
 function sanitizeAudioEntryName(entryName) {
   const norm = String(entryName).replace(/\\/g, '/')
   if (!norm.startsWith(`${AUDIO_DIR}/`)) return null
   const rest = norm.slice(AUDIO_DIR.length + 1)
-  if (!rest || rest.includes('/') || rest.includes('..')) return null
+  if (!rest || rest.includes('/')) return null
   if (/[:*?"<>|]/.test(rest)) return null
   const ext = path.extname(rest).slice(1).toLowerCase()
   if (!library.AUDIO_EXTENSIONS.includes(ext)) return null
   return rest
 }
 
-// Reads a .ncvpreset file buffer. Returns { ok, manifest, bundle } where
-// `bundle` is a Map<lowercased-name, {name, data:Buffer}> for a zip, or null
-// for a Phase-1 raw-JSON file.
-export function readPortablePresetFile(fileBuffer) {
-  if (looksLikeZip(fileBuffer)) {
+// Reads a .ncvpreset (a zip.js source). Returns { ok, manifest, bundle } where
+// `bundle` is a Map<lowercased-name, {name, entry}> for a zip (entry = where
+// its audio is in the source), or null for a Phase-1 raw-JSON file.
+function readPortablePreset(source) {
+  if (looksLikeZip(source.read(0, 4))) {
+    const corrupt = { ok: false, error: 'That preset file is corrupt or not a valid Noctívago preset.' }
     let entries
     try {
-      entries = readZip(fileBuffer)
+      entries = readZipIndex(source)
     } catch {
-      return { ok: false, error: 'That preset file is corrupt or not a valid Noctívago preset.' }
+      return corrupt
     }
     if (entries.length > MAX_ENTRIES) {
       return { ok: false, error: 'That preset file has too many files inside it.' }
     }
-    let total = 0
+    let inflated = 0
+    let stored = 0
     for (const e of entries) {
-      total += e.data.length
-      if (e.data.length > MAX_ENTRY_BYTES || total > MAX_BUNDLE_BYTES) {
+      if (e.method === 0) stored += e.size
+      else inflated += e.size
+      if ((e.method !== 0 && e.size > MAX_INFLATED_ENTRY_BYTES) || inflated > MAX_INFLATED_BYTES) {
         return { ok: false, error: 'That preset file is too large to import.' }
       }
     }
+    // More stored audio than the file is long: entries that share their bytes.
+    if (stored > source.size) return corrupt
 
     const manifestEntry = entries.find((e) => e.name === MANIFEST_NAME || e.name === `./${MANIFEST_NAME}`)
     if (!manifestEntry) return { ok: false, error: "That file isn't a Noctívago preset." }
+    if (manifestEntry.size > MAX_MANIFEST_BYTES) return corrupt
     let manifest
     try {
-      manifest = JSON.parse(stripBom(manifestEntry.data.toString('utf8')))
+      manifest = JSON.parse(stripBom(readZipEntry(source, manifestEntry).toString('utf8')))
     } catch {
       return { ok: false, error: 'That preset file is corrupt.' }
     }
@@ -204,14 +229,15 @@ export function readPortablePresetFile(fileBuffer) {
     for (const e of entries) {
       if (e === manifestEntry) continue
       const safe = sanitizeAudioEntryName(e.name)
-      if (safe) bundle.set(safe.toLowerCase(), { name: safe, data: e.data })
+      if (safe) bundle.set(safe.toLowerCase(), { name: safe, entry: e })
     }
     return { ok: true, manifest, bundle }
   }
 
   let manifest
   try {
-    manifest = JSON.parse(stripBom(fileBuffer.toString('utf8')))
+    if (source.size > MAX_MANIFEST_BYTES) throw new Error('Not a preset')
+    manifest = JSON.parse(stripBom(source.read(0, source.size).toString('utf8')))
   } catch {
     return { ok: false, error: "That file couldn't be read as a preset." }
   }
@@ -360,14 +386,19 @@ function importTmpRoot() {
   return path.join(app.getPath('userData'), 'preset-import-tmp')
 }
 
-export function stashImportBundle(bundle) {
+async function stashImportBundle(source, bundle) {
   const id = crypto.randomUUID()
   const dir = path.join(importTmpRoot(), id)
   fs.mkdirSync(dir, { recursive: true })
-  for (const { name, data } of bundle.values()) {
-    fs.writeFileSync(path.join(dir, path.basename(name)), data)
-  }
   importSessions.set(id, dir)
+  try {
+    for (const { name, entry } of bundle.values()) {
+      await extractZipEntry(source, entry, path.join(dir, path.basename(name)))
+    }
+  } catch (err) {
+    clearImportSession(id)
+    throw err
+  }
   return id
 }
 
@@ -393,10 +424,19 @@ export function sweepImportSessions() {
   }
 }
 
-// Reads a preset file buffer (a local pick or a community download),
+// Reads a preset (a local pick's path, or a community download's Buffer),
 // analyzes it and stashes its audio - the shared tail of every import.
-export function prepareImport(fileBuffer) {
-  const read = readPortablePresetFile(fileBuffer)
+export async function prepareImport(input) {
+  const source = Buffer.isBuffer(input) ? bufferSource(input) : openFileSource(input)
+  try {
+    return await prepareImportFrom(source)
+  } finally {
+    source.close?.()
+  }
+}
+
+async function prepareImportFrom(source) {
+  const read = readPortablePreset(source)
   if (!read.ok) return read
 
   const analysis = analyzePortablePreset(read.manifest, read.bundle)
@@ -405,7 +445,7 @@ export function prepareImport(fileBuffer) {
   let importSessionId = null
   if (read.bundle && read.bundle.size > 0) {
     try {
-      importSessionId = stashImportBundle(read.bundle)
+      importSessionId = await stashImportBundle(source, read.bundle)
     } catch (err) {
       return { ok: false, error: `Could not unpack that preset: ${err.message}` }
     }

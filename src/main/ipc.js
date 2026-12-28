@@ -8,6 +8,7 @@ import * as community from './community/client.js'
 import {
   buildPortableBundle,
   writePortableBundle,
+  bundleSizeError,
   prepareImport,
   importLocatedSound,
   clearImportSession,
@@ -229,6 +230,8 @@ export function registerIpcHandlers() {
   ipcMain.handle('presets:export', async (_event, presetId) => {
     const bundle = buildPortableBundle(presetId)
     if (!bundle) return { ok: false, error: 'Preset not found.' }
+    const tooLarge = bundleSizeError(bundle)
+    if (tooLarge) return { ok: false, error: tooLarge }
     const result = await dialog.showSaveDialog({
       title: 'Export preset',
       defaultPath: `${bundle.manifest.name}.ncvpreset`,
@@ -236,7 +239,7 @@ export function registerIpcHandlers() {
     })
     if (result.canceled || !result.filePath) return { ok: false, canceled: true }
     try {
-      const { soundCount, audioCount, totalBytes } = writePortableBundle(bundle, result.filePath)
+      const { soundCount, audioCount, totalBytes } = await writePortableBundle(bundle, result.filePath)
       return { ok: true, path: result.filePath, soundCount, audioCount, totalBytes }
     } catch (err) {
       return { ok: false, error: `Could not write the file: ${err.message}` }
@@ -248,7 +251,7 @@ export function registerIpcHandlers() {
       title: 'Import preset',
       properties: ['openFile'],
       // .zip: chat apps (WhatsApp, etc.) often append it when forwarding a
-      // .ncvpreset, since the file is really a zip - readPortablePresetFile
+      // .ncvpreset, since the file is really a zip - prepareImport
       // sniffs the content, so the extension doesn't matter once it's picked.
       filters: [
         { name: 'Noctívago preset', extensions: ['ncvpreset', 'zip', 'json'] },
@@ -258,7 +261,7 @@ export function registerIpcHandlers() {
     if (result.canceled || result.filePaths.length === 0) return { ok: false, canceled: true }
 
     try {
-      return prepareImport(fs.readFileSync(result.filePaths[0]))
+      return await prepareImport(result.filePaths[0])
     } catch (err) {
       return { ok: false, error: `Could not read that file: ${err.message}` }
     }
