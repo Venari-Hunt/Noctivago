@@ -279,15 +279,20 @@ export async function scanWatchedFolder(entry) {
   return added
 }
 
-export async function addWatchedFolder(folderPath, { keepCopy }) {
+// onEntry runs before the scan, which can take minutes on a big folder.
+export async function addWatchedFolder(folderPath, { keepCopy, onEntry }) {
   const folders = store.get('watchedFolders')
   const normalized = normalizePath(folderPath)
   const existing = folders.find((f) => normalizePath(f.path) === normalized)
-  if (existing) return { entry: existing, added: [] }
+  if (existing) {
+    onEntry?.(existing)
+    return { entry: existing, added: [] }
+  }
 
   const entry = { id: crypto.randomUUID(), path: folderPath, keepCopy: Boolean(keepCopy), status: 'ok' }
   folders.push(entry)
   store.set('watchedFolders', folders)
+  onEntry?.(entry)
   const added = await scanWatchedFolder(entry)
   return { entry, added }
 }
