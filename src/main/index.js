@@ -358,7 +358,7 @@ function reportDataGuard(win) {
       detail:
         `Version ${r.from.version} saves its data in a way this version can't read. ` +
         (restored ? 'Changes made in that version are not shown here. ' : '') +
-        'Nothing was deleted: the newer data is kept in a folder, and installing that version again brings it back.',
+        'Nothing was deleted: the newer data is kept in a folder.',
       buttons: ['OK', 'Show folder'],
       defaultId: 0,
       noLink: true
