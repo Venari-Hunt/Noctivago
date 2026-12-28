@@ -6,9 +6,12 @@ import { SoundFluctuation, fluctuationKey } from '../../shared/modulator.js'
 import { NoiseGate } from './NoiseGate.js'
 import { rampEqualPower } from '../../shared/equalPowerRamp.js'
 import { createPitchShiftNode } from './pitchShiftNode.js'
+import { elementDuration } from './elementMetadata.js'
 
 const RAMP_SECONDS = 0.15
 const LOOP_EPSILON_SECONDS = 0.03
+// How often the loop point is looked for; the last look before it is timed to it.
+const LOOP_POLL_MS = 50
 // Matches plugins/editor/audio/PreviewSource.js's live-drag smoothing, so a
 // filter change saved in Remix updates an already-playing Mixer sound with
 // the same feel as dragging the slider live in the Remix preview itself.
@@ -65,7 +68,7 @@ export class LocalFileSoundSource {
     this.loopEnd = loopEnd ?? null
     this.volume = volume
     this.playing = false
-    this._rafId = null
+    this._tickId = null
     this._pauseTimeoutId = null
     this._stallTimeoutId = null
     this._recoveryAttempts = 0
@@ -361,6 +364,8 @@ export class LocalFileSoundSource {
         }, STALL_RECOVERY_DELAY_MS)
       })
 
+      el.addEventListener('ended', () => this._onEnded(el))
+
       el.addEventListener('playing', () => {
         if (this._stallTimeoutId) {
           clearTimeout(this._stallTimeoutId)
@@ -403,10 +408,7 @@ export class LocalFileSoundSource {
   }
 
   waitForMetadata() {
-    if (this.audioEl.readyState >= 1) return Promise.resolve(this.audioEl.duration)
-    return new Promise((resolve) => {
-      this.audioEl.addEventListener('loadedmetadata', () => resolve(this.audioEl.duration), { once: true })
-    })
+    return elementDuration(this.audioEl)
   }
 
   setLoopPoints(loopStart, loopEnd) {
@@ -578,8 +580,12 @@ export class LocalFileSoundSource {
     return Math.max(0, Math.min(raw, region / 4))
   }
 
+  // By timer, never requestAnimationFrame: a window in the tray or behind
+  // another one gets no frames, so a long sound ran past its loop point to the
+  // end of the file and stayed silent (same trap as in ScatterSoundSource.js).
   _tick() {
     if (!this.playing) return
+    let wait = LOOP_POLL_MS
     const end = this._loopEnd()
     if (Number.isFinite(end)) {
       const fade = this._crossfadeSeconds()
@@ -593,8 +599,19 @@ export class LocalFileSoundSource {
       } else if (this.audioEl.currentTime >= end - LOOP_EPSILON_SECONDS) {
         this.audioEl.currentTime = this.loopStart
       }
+      const seam = fade > 0 ? end - fade * this._rate : end - LOOP_EPSILON_SECONDS
+      const untilSeam = ((seam - this.audioEl.currentTime) / this._rate) * 1000
+      if (untilSeam > 0) wait = Math.min(wait, Math.max(4, untilSeam))
     }
-    this._rafId = requestAnimationFrame(() => this._tick())
+    this._tickId = setTimeout(() => this._tick(), wait)
+  }
+
+  // The file ended before a look caught the loop point (timers of a hidden
+  // window can be late while nothing is heard): start over without the blend.
+  _onEnded(el) {
+    if (!this.playing || this._crossfading || el !== this.audioEl) return
+    el.currentTime = this.loopStart
+    el.play().catch((err) => log.error(`Sound ${this.soundId} could not start over`, err))
   }
 
   // Blends the active voice's tail into the standby voice's head over `fade`
@@ -712,7 +729,7 @@ export class LocalFileSoundSource {
     this.playing = false
     this._fluctuation.stop()
     this.noiseGate.sync(false)
-    if (this._rafId) cancelAnimationFrame(this._rafId)
+    if (this._tickId) clearTimeout(this._tickId)
     if (this._pauseTimeoutId) clearTimeout(this._pauseTimeoutId)
     if (this._stallTimeoutId) {
       clearTimeout(this._stallTimeoutId)
@@ -742,7 +759,7 @@ export class LocalFileSoundSource {
     this.playing = false
     this._disposed = true
     this._fluctuation.dispose()
-    if (this._rafId) cancelAnimationFrame(this._rafId)
+    if (this._tickId) clearTimeout(this._tickId)
     if (this._pauseTimeoutId) clearTimeout(this._pauseTimeoutId)
     if (this._stallTimeoutId) clearTimeout(this._stallTimeoutId)
     if (this._crossfadeTimeoutId) {

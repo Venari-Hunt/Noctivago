@@ -6,6 +6,13 @@ released version; keep it short and about what changed for the person using
 the app, not implementation detail (that lives in `CLAUDE.md`). Write each
 bullet on a single line — the in-app screen wraps them itself.
 
+## v0.1.280 — Long sounds keep playing in the tray
+
+- **Fixed: a sound longer than 10 minutes keeps looping while Noctívago is in the tray or behind another window.** It used to play to its end once and then stay silent.
+- **Fixed: occasional and scheduled sounds keep their timing in the tray.** After more than five minutes of silence, the next one could come up to a minute late. A schedule you change also counts at once.
+- **Fixed: a file that cannot be read no longer keeps the rest of the mix from starting.**
+- **Fixed: Pause and Play in quick succession no longer doubles a loop.**
+
 ## v0.1.279 — Plugins follow the update channel
 
 - **Plugins switch with the app.** On Nightly, plugins get their newest test builds too. Going back to Stable puts the stable plugins back, even when that means an older version.
