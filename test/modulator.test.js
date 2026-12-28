@@ -166,6 +166,20 @@ describe('Modulator', () => {
     mod.configure({ enabled: true, fullyRandom: false, min: 0.8, max: 1.2, bias: 1, changeMinSeconds: 1, changeMaxSeconds: 1, transitionSeconds: 3 })
     assert.ok(mod.target <= 1.2 && mod.target >= 0.8)
   })
+
+  test('a shorter gap between changes counts at once, not after the old one', (t) => {
+    const slow = { changeMinSeconds: 300, changeMaxSeconds: 300 }
+    const { mod } = makeModulator(slow)
+    t.after(() => mod.stop())
+    mod.start()
+    const left = () => (mod._nextChangeAt - performance.now()) / 1000
+    const settings = { enabled: true, min: 0.5, max: 1.5, bias: 1, transitionSeconds: 3 }
+    mod.configure({ ...settings, changeMinSeconds: 1, changeMaxSeconds: 2 })
+    assert.ok(left() <= 2, `next change in ${left()} s`)
+    // while a longer one lets the change that is due come first
+    mod.configure({ ...settings, ...slow })
+    assert.ok(left() <= 2, `next change in ${left()} s`)
+  })
 })
 
 test('FLUCTUATION_PITCH_RANGE is the documented +-6 semitones', () => {
