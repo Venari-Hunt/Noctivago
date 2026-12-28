@@ -12,6 +12,8 @@ merged into `ui-redesign` adds a bullet there, newest first, so the Nightly
 
 ## v2.0.0 — Desktop 2.0 (Nightly, in progress)
 
+- **Fixed: a whole folder moved into a watched folder is added right away.** Its sounds used to appear only after a restart.
+- **Fixed: a file another program is still writing no longer causes an error when it lands in a watched folder.** Noctívago tries again until the file is free, for up to about four minutes.
 - **Fixed: a sound longer than 10 minutes keeps looping while Noctívago is in the tray or behind another window.** It used to play to its end once and then stay silent.
 - **Fixed: occasional and scheduled sounds keep their timing in the tray.** After more than five minutes of silence, the next one could come up to a minute late. A schedule you change also counts at once, not after the old wait.
 - **Fixed: a file that cannot be read no longer keeps the rest of the mix from starting.**

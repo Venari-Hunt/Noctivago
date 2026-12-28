@@ -2,6 +2,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import * as library from './library.js'
 import { tagsForWatchedFile } from './watchFolderTags.js'
+import { walkFilesRecursive } from './folderWalk.js'
+import log from 'electron-log/main'
 
 const watchers = new Map() // folder id -> fs.FSWatcher
 const pendingTimers = new Map() // absolute file path -> timeout id
@@ -33,10 +35,23 @@ function scheduleStabilityCheck(folderEntry, filePath, tags) {
   )
 }
 
-// An empty file is not done yet (a copy or download that has created it
-// but not written to it); wait for content, up to about four minutes.
-const MAX_EMPTY_CHECKS = 150
-const emptyChecks = new Map()
+// An empty file, or one that cannot be read, is not done yet (a copy or
+// download that has created it but not written to it, a recorder that still
+// holds it); look again, up to about four minutes after it last grew.
+const MAX_NOT_READY_CHECKS = 150
+const notReadyChecks = new Map()
+
+// False once it has waited long enough.
+function lookAgain(folderEntry, filePath, tags) {
+  const tries = (notReadyChecks.get(filePath) ?? 0) + 1
+  if (tries >= MAX_NOT_READY_CHECKS) {
+    notReadyChecks.delete(filePath)
+    return false
+  }
+  notReadyChecks.set(filePath, tries)
+  scheduleStabilityCheck(folderEntry, filePath, tags)
+  return true
+}
 
 function checkStable(folderEntry, filePath, tags) {
   pendingTimers.delete(filePath)
@@ -45,21 +60,23 @@ function checkStable(folderEntry, filePath, tags) {
     setTimeout(() => {
       fs.stat(filePath, (err2, statsAfter) => {
         if (err2) return
+        if (!watchers.has(folderEntry.id)) return // no longer watched
         if (statsAfter.size !== statsBefore.size) {
+          notReadyChecks.delete(filePath)
           scheduleStabilityCheck(folderEntry, filePath, tags) // still growing, wait again
           return
         }
         if (statsAfter.size === 0) {
-          const tries = (emptyChecks.get(filePath) ?? 0) + 1
-          if (tries < MAX_EMPTY_CHECKS) {
-            emptyChecks.set(filePath, tries)
-            scheduleStabilityCheck(folderEntry, filePath, tags)
-          } else emptyChecks.delete(filePath)
+          lookAgain(folderEntry, filePath, tags)
           return
         }
-        emptyChecks.delete(filePath)
-        const sound = library.importIfNew(filePath, folderEntry.keepCopy, tags)
-        if (sound) notifyLibraryChanged()
+        try {
+          const sound = library.importIfNew(filePath, folderEntry.keepCopy, tags)
+          notReadyChecks.delete(filePath)
+          if (sound) notifyLibraryChanged()
+        } catch (err3) {
+          if (!lookAgain(folderEntry, filePath, tags)) log.error(`Watched folder: could not add ${filePath}`, err3)
+        }
       })
     }, STABLE_CHECK_MS)
   })
@@ -75,14 +92,20 @@ function checkStable(folderEntry, filePath, tags) {
 // segment before the filename).
 function watchFolder(folderEntry) {
   if (watchers.has(folderEntry.id)) return
+  const check = (filePath) => {
+    if (!isAudioFile(filePath)) return
+    scheduleStabilityCheck(folderEntry, filePath, tagsForWatchedFile(folderEntry.path, path.dirname(filePath)))
+  }
+  // A path that is not a folder has nothing to walk.
+  const checkAllIn = (dirPath) => walkFilesRecursive(dirPath, (dirent, dir) => check(path.join(dir, dirent.name)))
   try {
-    const watcher = fs.watch(folderEntry.path, { recursive: true }, (_eventType, relativePath) => {
-      if (!relativePath) return
-      const fileName = path.basename(relativePath)
-      if (!isAudioFile(fileName)) return
-      const filePath = path.join(folderEntry.path, relativePath)
-      const tags = tagsForWatchedFile(folderEntry.path, path.dirname(filePath))
-      scheduleStabilityCheck(folderEntry, filePath, tags)
+    const watcher = fs.watch(folderEntry.path, { recursive: true }, (eventType, relativePath) => {
+      // No name: too many changes at once for Windows to list them.
+      if (!relativePath) return void checkAllIn(folderEntry.path)
+      const changed = path.join(folderEntry.path, relativePath)
+      check(changed)
+      // A folder moved in whole is one event, for the folder only.
+      if (eventType === 'rename' && !isAudioFile(changed)) checkAllIn(changed)
     })
     watcher.on('error', () => stopWatchingFolder(folderEntry.id))
     watchers.set(folderEntry.id, watcher)
@@ -103,12 +126,13 @@ function stopWatchingFolder(id) {
 
 // Called once at app startup: rescans every watched folder (covers files
 // dropped in while the app was closed, since fs.watch only reports changes
-// while actively running) before starting live watching on each.
+// while actively running). Live watching starts first, so a file that arrives
+// during a long scan is not missed; importIfNew adds a file only once.
 export async function startWatching() {
   let anyAdded = false
   for (const entry of library.listWatchedFolders()) {
-    if ((await library.scanWatchedFolder(entry)).length > 0) anyAdded = true
     if (entry.status === 'ok') watchFolder(entry)
+    if ((await library.scanWatchedFolder(entry)).length > 0) anyAdded = true
   }
   if (anyAdded) notifyLibraryChanged()
 }

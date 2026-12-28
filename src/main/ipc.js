@@ -204,8 +204,7 @@ export function registerIpcHandlers() {
   ipcMain.handle('library:listWatchedFolders', () => library.listWatchedFolders())
   ipcMain.handle('library:pickWatchFolder', () => library.pickWatchFolder())
   ipcMain.handle('library:addWatchedFolder', async (_event, folderPath, options) => {
-    const { entry, added } = await library.addWatchedFolder(folderPath, options)
-    watchNewFolder(entry)
+    const { entry, added } = await library.addWatchedFolder(folderPath, { ...options, onEntry: watchNewFolder })
     return { entry, addedCount: added.length }
   })
   ipcMain.handle('library:removeWatchedFolder', (_event, id) => {
