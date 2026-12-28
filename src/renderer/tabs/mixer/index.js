@@ -2097,9 +2097,12 @@ function closePresetNameRow() {
 }
 
 async function exportPreset(preset) {
-  els.presetSaveHint.textContent = ''
+  setPresetHint(`Exporting "${preset.name}"…`) // gigabytes of recordings take a while
   const result = await api.presets.export(preset.id)
-  if (result.canceled) return
+  if (result.canceled) {
+    els.presetSaveHint.textContent = ''
+    return
+  }
   if (!result.ok) {
     els.presetSaveHint.classList.remove('ok')
     els.presetSaveHint.textContent = result.error ?? 'Export failed.'
@@ -2584,13 +2587,14 @@ const importMorph = morphButton(els.importPresetBtn)
 
 els.importPresetBtn.addEventListener('click', async () => {
   if (importMorph.state !== 'rest') return
+  importMorph.working('Opening') // unpacking gigabytes of recordings takes a while
   const result = await api.presets.pickImport()
-  if (result.canceled) return
-  if (!result.ok) {
+  if (!result.ok && !result.canceled) {
     importMorph.fail(result.error ?? 'Not a Noctívago preset')
     return
   }
-  openImportDialog(result)
+  importMorph.rest()
+  if (!result.canceled) openImportDialog(result)
 })
 
 // The Community plugin downloads a shared preset and hands its analysis here

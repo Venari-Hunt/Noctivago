@@ -157,7 +157,7 @@ export async function exportForPhone(presetId, outputPath, { onProgress } = {}) 
     })
     if (!layer.ok) return layer
     fs.mkdirSync(path.dirname(outputPath), { recursive: true })
-    const { soundCount, totalBytes } = writePortableBundle({ manifest: layer.manifest, files: layer.files }, outputPath)
+    const { soundCount, totalBytes } = await writePortableBundle({ manifest: layer.manifest, files: layer.files }, outputPath)
     step('Saved the phone preset', 1)
     return {
       ok: true,

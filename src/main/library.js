@@ -1257,9 +1257,25 @@ export async function relink(id) {
     filters: [{ name: 'Audio files', extensions: AUDIO_EXTENSIONS }]
   })
   if (result.canceled || result.filePaths.length === 0) return null
+  return relinkTo(id, result.filePaths[0])
+}
+
+// Points a sound at another file. A sound kept as a copy plays the copy, never
+// originalPath, so it gets a new copy (under a new name: a duplicate can share
+// the old one).
+export function relinkTo(id, filePath) {
+  const entry = store.get('sounds').find((s) => s.id === id)
+  if (!entry) return null
+  const patch = { originalPath: filePath, fileSizeBytes: fileSize(filePath), durationSeconds: null }
+  // Untrimmed: the new file, which can be longer or shorter, also plays whole.
+  if (entry.loopEnd === entry.durationSeconds) patch.loopEnd = null
+  if (entry.storageMode === 'copied') {
+    patch.storedFileName = `${crypto.randomUUID()}${path.extname(filePath)}`
+    fs.copyFileSync(filePath, path.join(soundsDir(), patch.storedFileName))
+  }
   deleteLoopClip(id)
   return updateEntry(id, {
-    originalPath: result.filePaths[0],
+    ...patch,
     status: 'ok',
     loopClipReady: false,
     loopClipStart: null,
