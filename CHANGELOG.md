@@ -12,6 +12,7 @@ merged into `ui-redesign` adds a bullet there, newest first, so the Nightly
 
 ## v2.0.0 — Desktop 2.0 (Nightly, in progress)
 
+- **Fixed: a sleep timer that ran out while the computer was asleep no longer shuts it down when you wake it.** More than 5 minutes late, it only stops the sounds.
 - **Fixed: changing the mix while its sounds are still loading now sticks.** Opening another preset before the first one finished mixed the sounds of both. A sound taken out or deleted while the mix was starting came back by itself, and a change made while a preset loaded was not saved in it.
 - **Fixed: a muted sound stays muted when you open another preset that also has it.** It used to play while its button still said muted.
 - **Fixed: Pause and the sleep timer now stop the whole mix even while a preset is still loading.** Sounds that had not started yet used to begin playing right after.
