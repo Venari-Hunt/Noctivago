@@ -1,6 +1,8 @@
 import log from 'electron-log/renderer'
 import { randomPitchSemitones, randomVolumeScale, randomPanPosition, randomSpeedFactor, fadeSeconds, scheduleShotEnvelope, secondsUntilNextTrigger, scheduleKey } from '../../shared/shotRules.js'
 import { PanStage } from './PanStage.js'
+import { ShotTimer } from './ShotTimer.js'
+import { elementDuration } from './elementMetadata.js'
 import { pitchShiftBuffer } from './pitchStretch.js'
 import { createStreamFilterChain, updateStreamFilterChain, disposeStreamFilterChain } from './StreamFilterChain.js'
 
@@ -18,7 +20,7 @@ export class BufferScheduledSource {
     this.playing = false
     this.currentNode = null
     this.currentShotGain = null
-    this._timeoutId = null
+    this._wait = new ShotTimer({ onDue: () => this._playOneShot(), onMissed: () => this._scheduleNext() })
     this._stopTimeoutId = null
     // Test-fire mode (tabs/mixer/index.js's per-row "play one now" button,
     // shared with scatter mode) - see BufferScatterSource's identical
@@ -45,6 +47,7 @@ export class BufferScheduledSource {
 
   setScheduleConfig(schedule) {
     this.schedule = schedule ?? {}
+    if (this.playing && !this.currentNode) this._scheduleNext() // not after the old wait
   }
 
   hasScheduleConfig(schedule) {
@@ -52,13 +55,14 @@ export class BufferScheduledSource {
   }
 
   _scheduleNext() {
+    this._wait.stop()
     const seconds = secondsUntilNextTrigger(this.schedule)
     if (seconds === null) return
-    this._timeoutId = setTimeout(() => this._playOneShot(), seconds * 1000)
+    this._wait.start(seconds)
   }
 
   _playOneShot() {
-    this._timeoutId = null
+    this._wait.stop()
     if (!this.playing) return
     const node = this.engine.context.createBufferSource()
     const semitones = randomPitchSemitones(this.schedule)
@@ -124,10 +128,7 @@ export class BufferScheduledSource {
   // would defeat the entire point of testing it right now.
   fireNow() {
     if (this.playing) {
-      if (this._timeoutId) {
-        clearTimeout(this._timeoutId)
-        this._timeoutId = null
-      }
+      this._wait.stop()
       this._playOneShot()
       return
     }
@@ -142,10 +143,7 @@ export class BufferScheduledSource {
   pause() {
     if (!this.playing) return
     this.playing = false
-    if (this._timeoutId) {
-      clearTimeout(this._timeoutId)
-      this._timeoutId = null
-    }
+    this._wait.stop()
     const now = this.engine.context.currentTime
     this.gainNode.gain.cancelScheduledValues(now)
     this.gainNode.gain.setValueAtTime(this.gainNode.gain.value, now)
@@ -182,7 +180,7 @@ export class BufferScheduledSource {
 
   dispose() {
     this.playing = false
-    if (this._timeoutId) clearTimeout(this._timeoutId)
+    this._wait.stop()
     if (this._stopTimeoutId) clearTimeout(this._stopTimeoutId)
     if (this.currentNode) {
       this.currentNode.onended = null
@@ -231,7 +229,8 @@ export class StreamScheduledSource {
     this.volume = volume
     this.schedule = schedule ?? {}
     this.playing = false
-    this._timeoutId = null
+    this._wait = new ShotTimer({ onDue: () => this._playOneShot(), onMissed: () => this._scheduleNext() })
+    this._pauseTimeoutId = null
     this._onShotProgress = this._onShotProgress.bind(this)
     // See BufferScheduledSource's identical fields for the full rationale.
     this.oneShot = oneShot
@@ -273,10 +272,7 @@ export class StreamScheduledSource {
   }
 
   waitForMetadata() {
-    if (this.audioEl.readyState >= 1) return Promise.resolve(this.audioEl.duration)
-    return new Promise((resolve) => {
-      this.audioEl.addEventListener('loadedmetadata', () => resolve(this.audioEl.duration), { once: true })
-    })
+    return elementDuration(this.audioEl)
   }
 
   setLoopPoints(loopStart, loopEnd) {
@@ -299,6 +295,7 @@ export class StreamScheduledSource {
 
   setScheduleConfig(schedule) {
     this.schedule = schedule ?? {}
+    if (this.playing && this.audioEl.paused) this._scheduleNext() // not after the old wait
   }
 
   hasScheduleConfig(schedule) {
@@ -325,9 +322,10 @@ export class StreamScheduledSource {
   }
 
   _scheduleNext() {
+    this._wait.stop()
     const seconds = secondsUntilNextTrigger(this.schedule)
     if (seconds === null) return
-    this._timeoutId = setTimeout(() => this._playOneShot(), seconds * 1000)
+    this._wait.start(seconds)
   }
 
   _watchForShotEnd() {
@@ -343,7 +341,7 @@ export class StreamScheduledSource {
   }
 
   async _playOneShot() {
-    this._timeoutId = null
+    this._wait.stop()
     if (!this.playing) return
     // Pitch and speed both ride playbackRate here (no detune on <audio>), so
     // pitch still couples to tempo - the documented accepted limitation for
@@ -352,6 +350,7 @@ export class StreamScheduledSource {
     this.panStage.setPan(randomPanPosition(this.schedule), { immediate: true })
     this.audioEl.playbackRate = playbackRate
     this.audioEl.currentTime = this.loopStart
+    clearTimeout(this._pauseTimeoutId) // a pause just before this shot must not cut it
     try {
       await this.audioEl.play()
     } catch (err) {
@@ -390,10 +389,7 @@ export class StreamScheduledSource {
   // See BufferScheduledSource.fireNow's identical comment.
   fireNow() {
     if (this.playing) {
-      if (this._timeoutId) {
-        clearTimeout(this._timeoutId)
-        this._timeoutId = null
-      }
+      this._wait.stop()
       this._playOneShot()
       return
     }
@@ -408,16 +404,13 @@ export class StreamScheduledSource {
   pause() {
     if (!this.playing) return
     this.playing = false
-    if (this._timeoutId) {
-      clearTimeout(this._timeoutId)
-      this._timeoutId = null
-    }
+    this._wait.stop()
     this._stopWatchingShotEnd()
     const now = this.engine.context.currentTime
     this.gainNode.gain.cancelScheduledValues(now)
     this.gainNode.gain.setValueAtTime(this.gainNode.gain.value, now)
     this.gainNode.gain.linearRampToValueAtTime(0, now + RAMP_SECONDS)
-    setTimeout(() => this.audioEl.pause(), RAMP_SECONDS * 1000 + 20)
+    this._pauseTimeoutId = setTimeout(() => this.audioEl.pause(), RAMP_SECONDS * 1000 + 20)
   }
 
   setVolume(volume) {
@@ -431,7 +424,7 @@ export class StreamScheduledSource {
 
   dispose() {
     this.playing = false
-    if (this._timeoutId) clearTimeout(this._timeoutId)
+    this._wait.stop()
     this._stopWatchingShotEnd()
     this.audioEl.pause()
     this.audioEl.removeAttribute('src')
