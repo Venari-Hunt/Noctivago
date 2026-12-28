@@ -12,6 +12,7 @@ merged into `ui-redesign` adds a bullet there, newest first, so the Nightly
 
 ## v2.0.0 — Desktop 2.0 (Nightly, in progress)
 
+- **Fixed: a sleep timer that ran out while the computer was asleep no longer shuts it down when you wake it.** More than 5 minutes late, it only stops the sounds.
 - **Fixed: a preset with long recordings can be exported and imported again.** Over 1 GB in all, or with one sound over 512 MB, the export said it worked but the file could not be opened anywhere, and a sound over 2 GB could not be exported at all. Presets up to 4 GB work now; a larger one says so before you pick a name.
 - **Fixed: a sound with dots in its file name ("Storm...soft.wav") comes with an imported preset.** It used to be listed as missing its file.
 - **Fixed: Find file works on a sound kept as a copy.** The app went on looking for the lost copy, so the sound stayed missing.

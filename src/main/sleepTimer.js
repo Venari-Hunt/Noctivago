@@ -3,6 +3,7 @@ import log from 'electron-log/main'
 import { setSleepTimerRunState, getSleepTimerRunState, getSettings, takeUpdateRestart } from './settings.js'
 import { shouldOfferAutoStart } from './sleepTimerLaunch.js'
 import { durationFromPrefs } from '../shared/sleepTimerTime.js'
+import { actionWhenLate, LATE_MS } from '../shared/sleepTimerLate.js'
 
 // Sleep timer: after a set duration (or at a chosen time of day), either
 // stop all sounds, turn the displays off (leaving the sound playing), put
@@ -20,9 +21,11 @@ import { durationFromPrefs } from '../shared/sleepTimerTime.js'
 // shouldn't be stopped nor lost when you close the app and reopens it." On
 // launch restoreSleepTimer() re-arms it for the time still remaining. If it
 // already elapsed while the app was closed, it only still acts if that was
-// recent (RESTORE_GRACE_MS - covers a quick crash/update restart); a timer
+// recent (LATE_MS - covers a quick crash/update restart); a timer
 // whose moment passed long ago is treated as stale and dropped rather than,
 // say, shutting the machine down the instant the app is reopened hours later.
+// The same goes for a timer that ran out while the computer slept with the app
+// open (actionWhenLate).
 //
 // Auto-start (owner, 2026-10-06): with the modal's "Start this timer every
 // time Noctívago opens" ticked, launch starts a fresh timer from the last
@@ -37,7 +40,6 @@ import { durationFromPrefs } from '../shared/sleepTimerTime.js'
 // session, so it doesn't bring back a notice the user already answered
 // (sleepTimerLaunch.js).
 
-const RESTORE_GRACE_MS = 5 * 60 * 1000
 const AUTO_START_NOTICE_MS = 20 * 1000
 
 let timeout = null
@@ -135,8 +137,9 @@ function armFor(ms) {
     current = null
     timeout = null
     setSleepTimerRunState(null)
-    log.info(`Sleep timer elapsed, action: ${fired.action}`)
-    fireElapsed(fired.action)
+    const action = actionWhenLate(fired.action, -left)
+    log.info(`Sleep timer elapsed, action: ${fired.action}${action === fired.action ? '' : `, ${Math.round(-left / 1000)}s late: ${action ?? 'nothing'} instead`}`)
+    fireElapsed(action)
   }, Math.min(MAX_WAIT_MS, Math.max(1, ms)))
 }
 
@@ -181,7 +184,7 @@ export function restoreSleepTimer() {
     log.info('Sleep timer (turn off displays) elapsed while closed, dropped')
     return false
   }
-  if (remaining > -RESTORE_GRACE_MS) {
+  if (remaining > -LATE_MS) {
     log.info(`Sleep timer elapsed while closed (recently), acting: ${saved.action}`)
     fireElapsed(saved.action)
     return true

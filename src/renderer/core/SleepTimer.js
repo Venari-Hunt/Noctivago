@@ -5,6 +5,7 @@ import { sleepRingPercent } from '../toolbar/domain/toolbar.js'
 import { mockIconSvg } from '../components/mockIcons.jsx'
 import { clampMinutes, splitMinutes, roll, minutesFromFields, endClock, ACTION_THEN } from '../../shared/sleepWheel.js'
 import { installWheel } from './ridgedWheel.js'
+import { warningStep } from '../../shared/sleepTimerLate.js'
 
 // Sleep timer - toolbar button + ruler popover (approved mock "sleep"). After a set duration the main
 // process (src/main/sleepTimer.js, which owns the actual setTimeout so it
@@ -169,14 +170,16 @@ function finishWarning(action, proceed) {
 function beginWarning(action) {
   const verb = action === 'sleep' ? 'put your computer to sleep' : 'shut down your computer'
   els.warningTitle.textContent = action === 'sleep' ? 'Going to sleep' : 'Shutting down'
-  let left = WARNING_SECONDS
+  const endsAt = Date.now() + WARNING_SECONDS * 1000
+  let lastTick = Date.now()
   const tick = () => {
-    if (left <= 0) {
-      finishWarning(action, true)
+    const left = warningStep({ endsAt, lastTick, now: Date.now() })
+    lastTick = Date.now()
+    if (left === 'act' || left === 'stale') {
+      finishWarning(action, left === 'act')
       return
     }
     els.warningMessage.textContent = `Noctívago will ${verb} in ${left} second${left === 1 ? '' : 's'}.`
-    left -= 1
   }
   tick()
   warningInterval = setInterval(tick, 1000)
@@ -357,6 +360,7 @@ export function installSleepTimer() {
 
   window.noctivago.sleepTimer.onElapsed(({ action }) => {
     applyState({ active: false })
+    if (!action) return // it ran out while the computer slept
     if (action === 'stop') {
       window.dispatchEvent(new CustomEvent('noctivago:stop-all-playback'))
     } else if (action === 'displays') {
