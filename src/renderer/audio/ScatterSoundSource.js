@@ -3,8 +3,13 @@ import { pitchShiftBuffer } from './pitchStretch.js'
 import { createStreamFilterChain, updateStreamFilterChain, disposeStreamFilterChain } from './StreamFilterChain.js'
 import { randomGapSeconds, randomPitchSemitones, randomVolumeScale, randomPanPosition, randomSpeedFactor, fadeSeconds, scheduleShotEnvelope, scatterKey } from '../../shared/shotRules.js'
 import { PanStage } from './PanStage.js'
+import { ShotTimer } from './ShotTimer.js'
+import { elementDuration } from './elementMetadata.js'
 
 const RAMP_SECONDS = 0.15
+
+const GAP_KEYS = ['minGapSeconds', 'maxGapSeconds', 'gapFullyRandom', 'gapBiasEnabled', 'gapBiasSeconds']
+const sameGap = (a, b) => GAP_KEYS.every((key) => a?.[key] === b?.[key])
 // Buffer variant: plays a small, already-baked (trimmed+filtered, no
 // crossfade - see library.js's effectiveCrossfadeSeconds) AudioBuffer via a
 // fresh AudioBufferSourceNode per shot. Per-shot random pitch is applied by
@@ -24,7 +29,7 @@ export class BufferScatterSource {
     this.playing = false
     this.currentNode = null
     this.currentShotGain = null
-    this._timeoutId = null
+    this._wait = new ShotTimer({ onDue: () => this._playOneShot() })
     this._stopTimeoutId = null
     // Test-fire mode (tabs/mixer/index.js's per-row "play one now" button
     // for a scatter sound not currently in the mix): plays exactly one shot
@@ -60,7 +65,9 @@ export class BufferScatterSource {
   setLoopPoints() {}
 
   setScatterConfig(scatter) {
+    const gapChanged = !sameGap(this.scatter, scatter)
     this.scatter = scatter ?? {}
+    if (gapChanged) this._wait.retime(randomGapSeconds(this.scatter))
   }
 
   hasScatterConfig(scatter) {
@@ -68,11 +75,11 @@ export class BufferScatterSource {
   }
 
   _scheduleNext() {
-    this._timeoutId = setTimeout(() => this._playOneShot(), randomGapSeconds(this.scatter) * 1000)
+    this._wait.start(randomGapSeconds(this.scatter))
   }
 
   _playOneShot({ silent = false } = {}) {
-    this._timeoutId = null
+    this._wait.stop()
     if (!this.playing) return
     if (!silent) this.onShotStart?.()
     const node = this.engine.context.createBufferSource()
@@ -143,10 +150,7 @@ export class BufferScatterSource {
   // trigger and so genuinely needs this second branch.
   fireNow({ silent = false } = {}) {
     if (this.playing) {
-      if (this._timeoutId) {
-        clearTimeout(this._timeoutId)
-        this._timeoutId = null
-      }
+      this._wait.stop()
       this._playOneShot({ silent })
       return
     }
@@ -171,10 +175,7 @@ export class BufferScatterSource {
   pause() {
     if (!this.playing) return
     this.playing = false
-    if (this._timeoutId) {
-      clearTimeout(this._timeoutId)
-      this._timeoutId = null
-    }
+    this._wait.stop()
     const now = this.engine.context.currentTime
     this.gainNode.gain.cancelScheduledValues(now)
     this.gainNode.gain.setValueAtTime(this.gainNode.gain.value, now)
@@ -211,7 +212,7 @@ export class BufferScatterSource {
 
   dispose() {
     this.playing = false
-    if (this._timeoutId) clearTimeout(this._timeoutId)
+    this._wait.stop()
     if (this._stopTimeoutId) clearTimeout(this._stopTimeoutId)
     if (this.currentNode) {
       this.currentNode.onended = null
@@ -253,7 +254,8 @@ export class StreamScatterSource {
     this.volume = volume
     this.scatter = scatter ?? {}
     this.playing = false
-    this._timeoutId = null
+    this._wait = new ShotTimer({ onDue: () => this._playOneShot() })
+    this._pauseTimeoutId = null
     this._onShotProgress = this._onShotProgress.bind(this)
     // See BufferScatterSource's identical fields for the full rationale -
     // plays exactly one shot then calls onOneShotComplete instead of
@@ -299,10 +301,7 @@ export class StreamScatterSource {
   }
 
   waitForMetadata() {
-    if (this.audioEl.readyState >= 1) return Promise.resolve(this.audioEl.duration)
-    return new Promise((resolve) => {
-      this.audioEl.addEventListener('loadedmetadata', () => resolve(this.audioEl.duration), { once: true })
-    })
+    return elementDuration(this.audioEl)
   }
 
   setLoopPoints(loopStart, loopEnd) {
@@ -324,7 +323,9 @@ export class StreamScatterSource {
   }
 
   setScatterConfig(scatter) {
+    const gapChanged = !sameGap(this.scatter, scatter)
     this.scatter = scatter ?? {}
+    if (gapChanged) this._wait.retime(randomGapSeconds(this.scatter))
   }
 
   hasScatterConfig(scatter) {
@@ -353,7 +354,7 @@ export class StreamScatterSource {
         this.playing = false
         this.onOneShotComplete?.()
       } else {
-        this._timeoutId = setTimeout(() => this._playOneShot(), randomGapSeconds(this.scatter) * 1000)
+        this._wait.start(randomGapSeconds(this.scatter))
       }
     }
   }
@@ -361,10 +362,7 @@ export class StreamScatterSource {
   // See BufferScatterSource.fireNow's identical comment.
   fireNow({ silent = false } = {}) {
     if (this.playing) {
-      if (this._timeoutId) {
-        clearTimeout(this._timeoutId)
-        this._timeoutId = null
-      }
+      this._wait.stop()
       this._playOneShot({ silent })
       return
     }
@@ -389,7 +387,7 @@ export class StreamScatterSource {
   }
 
   async _playOneShot({ silent = false } = {}) {
-    this._timeoutId = null
+    this._wait.stop()
     if (!this.playing) return
     if (!silent) this.onShotStart?.()
     // Both pitch and speed go through playbackRate here (no detune / no
@@ -401,11 +399,17 @@ export class StreamScatterSource {
     this.audioEl.playbackRate = playbackRate
     this.audioEl.currentTime = this.loopStart
     this.panStage.setPan(randomPanPosition(this.scatter), { immediate: true })
+    clearTimeout(this._pauseTimeoutId) // a pause just before this shot must not cut it
     try {
       await this.audioEl.play()
     } catch (err) {
       log.error(`Scatter sound ${this.soundId} failed to start a shot`, err)
-      if (this.playing) this._timeoutId = setTimeout(() => this._playOneShot(), randomGapSeconds(this.scatter) * 1000)
+      if (this.oneShot) {
+        this.playing = false
+        this.onOneShotComplete?.()
+      } else if (this.playing) {
+        this._wait.start(randomGapSeconds(this.scatter))
+      }
       return
     }
     if (!this.playing) return
@@ -435,16 +439,13 @@ export class StreamScatterSource {
   pause() {
     if (!this.playing) return
     this.playing = false
-    if (this._timeoutId) {
-      clearTimeout(this._timeoutId)
-      this._timeoutId = null
-    }
+    this._wait.stop()
     this._stopWatchingShotEnd()
     const now = this.engine.context.currentTime
     this.gainNode.gain.cancelScheduledValues(now)
     this.gainNode.gain.setValueAtTime(this.gainNode.gain.value, now)
     this.gainNode.gain.linearRampToValueAtTime(0, now + RAMP_SECONDS)
-    setTimeout(() => this.audioEl.pause(), RAMP_SECONDS * 1000 + 20)
+    this._pauseTimeoutId = setTimeout(() => this.audioEl.pause(), RAMP_SECONDS * 1000 + 20)
   }
 
   setVolume(volume) {
@@ -458,7 +459,7 @@ export class StreamScatterSource {
 
   dispose() {
     this.playing = false
-    if (this._timeoutId) clearTimeout(this._timeoutId)
+    this._wait.stop()
     this._stopWatchingShotEnd()
     this.audioEl.pause()
     this.audioEl.removeAttribute('src')

@@ -125,6 +125,7 @@ export function registerIpcHandlers() {
   ipcMain.handle('settings:setPresetsView', (_event, view) => setPresetsView(view))
 
   ipcMain.handle('settings:setSleepTimerAutoStartEnabled', (_event, enabled) => setSleepTimerAutoStartEnabled(enabled))
+  ipcMain.handle('clock:wait', (_event, ms) => new Promise((resolve) => setTimeout(resolve, Math.min(60000, Math.max(0, Number(ms) || 0)))))
   ipcMain.handle('sleepTimer:get', () => getSleepTimer())
   ipcMain.handle('sleepTimer:start', (_event, { durationSeconds, action, minutes, mode, timeOfDay }) => {
     setSleepTimerPrefs({ minutes, action, mode, timeOfDay })

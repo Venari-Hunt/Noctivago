@@ -71,6 +71,10 @@ const api = {
     // handler for what this drives (the taskbar thumbnail toolbar button).
     reportState: (playing) => ipcRenderer.send('playback:reportState', playing)
   },
+  clock: {
+    // A timer that a hidden window does not slow down (audio/ShotTimer.js).
+    wait: (ms) => ipcRenderer.invoke('clock:wait', ms)
+  },
   sleepTimer: {
     get: () => ipcRenderer.invoke('sleepTimer:get'),
     start: (payload) => ipcRenderer.invoke('sleepTimer:start', payload),

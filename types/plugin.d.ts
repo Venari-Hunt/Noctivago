@@ -256,6 +256,10 @@ export interface NoctivagoApi {
   playback: {
     reportState(playing: boolean): void
   }
+  clock: {
+    /** Resolves after ms (60000 at most), on time also in a hidden window. */
+    wait(ms: number): Promise<void>
+  }
   sleepTimer: {
     get(): Promise<Payload | null>
     start(payload: Payload): Promise<any>

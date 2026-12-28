@@ -64,10 +64,9 @@ export class BufferSoundSource {
 
   async play() {
     if (this.playing) return
-    if (this._stopTimeoutId) {
-      clearTimeout(this._stopTimeoutId)
-      this._stopTimeoutId = null
-    }
+    // Played again before the last pause faded out: end that loop now, or it
+    // runs on under this one, louder, with nothing left that could stop it.
+    if (this._stopTimeoutId) this._endNode(this.sourceNode)
 
     const node = this.engine.context.createBufferSource()
     node.buffer = this.audioBuffer
@@ -102,15 +101,18 @@ export class BufferSoundSource {
 
     const node = this.sourceNode
     if (this._stopTimeoutId) clearTimeout(this._stopTimeoutId)
-    this._stopTimeoutId = setTimeout(() => {
-      this._stopTimeoutId = null
-      try {
-        node.stop()
-      } catch {
-        // already stopped
-      }
-      node.disconnect()
-    }, RAMP_SECONDS * 1000 + 20)
+    this._stopTimeoutId = setTimeout(() => this._endNode(node), RAMP_SECONDS * 1000 + 20)
+  }
+
+  _endNode(node) {
+    clearTimeout(this._stopTimeoutId)
+    this._stopTimeoutId = null
+    try {
+      node.stop()
+    } catch {
+      // already stopped
+    }
+    node.disconnect()
   }
 
   setVolume(volume) {
