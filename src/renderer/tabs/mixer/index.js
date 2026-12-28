@@ -1,4 +1,5 @@
 import { createInFlight } from './domain/inFlight.js'
+import { createStartTickets } from './domain/startTickets.js'
 import { AudioEngine } from '../../audio/AudioEngine.js'
 import { LocalFileSoundSource } from '../../audio/SoundSource.js'
 import { BufferSoundSource } from '../../audio/BufferSoundSource.js'
@@ -328,8 +329,8 @@ function renderMixHead(library) {
 // time, the newest wins).
 async function toggleIncludedFromCenter(id) {
   const entry = state.library.find((s) => s.id === id)
-  if (!entry || entry.status === 'missing' || state.loading.has(id)) return
   const wasIn = state.included.has(id)
+  if (!entry || entry.status === 'missing' || (state.loading.has(id) && !wasIn)) return
   if (wasIn) state.mixLeaving.add(id)
   else state.mixLeaving.delete(id)
   await toggleIncluded(id)
@@ -667,9 +668,14 @@ async function duplicateSoundFromMenu(entry) {
 // next queued call can run, rather than depending on the redundant
 // sound-groups-changed round-trip's own timing.
 let _groupMembershipQueue = Promise.resolve()
+function queueGroupWrite(write) {
+  const done = _groupMembershipQueue.then(write)
+  // One failed write must not stop every later one.
+  _groupMembershipQueue = done.catch(() => {})
+  return done
+}
 function toggleGroupMembership(presetId, groupId, soundId) {
-  _groupMembershipQueue = _groupMembershipQueue.then(() => toggleGroupMembershipNow(presetId, groupId, soundId))
-  return _groupMembershipQueue
+  return queueGroupWrite(() => toggleGroupMembershipNow(presetId, groupId, soundId))
 }
 
 async function toggleGroupMembershipNow(presetId, groupId, soundId) {
@@ -1224,30 +1230,54 @@ function pauseMix() {
   render()
 }
 
+const starts = createStartTickets()
+
+// The sound left the mix (or the library) while it loads: that load must not
+// put it back.
+function cancelStart(id) {
+  starts.drop(id)
+  state.loading.delete(id)
+}
+
+// The end of a cancelled start. A newer start of the same sound shares the
+// source, so then it is left alone.
+function leaveUnstarted(id, source) {
+  if (starts.running(id)) return
+  source.pause()
+  if (!pendingDeletes.has(id)) return
+  source.dispose()
+  if (state.sources.get(id) === source) state.sources.delete(id)
+}
+
 // If the mix is paused while the sound loads, it joins the mix without playing.
-async function startPlayback(id, entry) {
+// `edit: false` = a preset load, whose sounds are the preset's own.
+async function startPlayback(id, entry, { edit = true } = {}) {
+  const ticket = starts.take(id)
   state.errors.delete(id)
   state.loading.add(id)
   render()
   try {
     const source = await getOrCreateSource(entry)
+    if (!starts.holds(id, ticket)) return leaveUnstarted(id, source)
     if (!state.volumes.has(id)) state.volumes.set(id, entry.volume ?? DEFAULT_VOLUME)
     source.setVolume(effectiveVolume(id))
     if (!mixPaused) await source.play()
+    if (!starts.holds(id, ticket)) return leaveUnstarted(id, source)
     const newlyIncluded = !state.included.has(id)
     if (mixPaused) source.pause()
     else state.playing.add(id)
     state.included.add(id)
     persistIncluded(id, true)
     persistPlayingState()
-    if (newlyIncluded) autosaveActivePreset()
+    if (newlyIncluded && edit) autosaveActivePreset()
   } catch (err) {
+    if (!starts.holds(id, ticket)) return
     console.error('Failed to play sound', entry.name, err)
     state.errors.set(id, 'Could not decode this audio file.')
     state.included.delete(id)
     persistIncluded(id, false)
   } finally {
-    state.loading.delete(id)
+    if (starts.holds(id, ticket)) cancelStart(id)
     render()
   }
 }
@@ -1264,9 +1294,11 @@ function stopPlayback(id) {
 // { fromHistory: true } = this call is an undo/redo, so it records nothing.
 async function toggleIncluded(id, { fromHistory = false } = {}) {
   const entry = state.library.find((s) => s.id === id)
-  if (!entry || entry.status === 'missing' || state.loading.has(id)) return
+  // A sound still loading can be taken out, not added twice.
+  if (!entry || entry.status === 'missing' || (state.loading.has(id) && !state.included.has(id))) return
 
   if (state.included.has(id)) {
+    cancelStart(id)
     state.included.delete(id)
     persistIncluded(id, false)
     autosaveActivePreset()
@@ -1430,7 +1462,7 @@ async function applyClipFix(fix, resetLight) {
 
 // Same queue as membership edits, so a fix can't race another group write.
 function setGroupGainDb(groupId, nextGainDb) {
-  _groupMembershipQueue = _groupMembershipQueue.then(async () => {
+  return queueGroupWrite(async () => {
     const presetId = state.activePresetId
     if (!presetId) return
     const updated = state.groups.map((g) =>
@@ -1443,7 +1475,6 @@ function setGroupGainDb(groupId, nextGainDb) {
     renderMixHead(libraryNow()) // the head counts groups
     window.dispatchEvent(new CustomEvent('noctivago:sound-groups-changed', { detail: { presetId, joinedSoundId: null } }))
   })
-  return _groupMembershipQueue
 }
 
 function toggleMute(id, { fromHistory = false } = {}) {
@@ -1741,6 +1772,7 @@ function deleteSelectedSounds() {
 }
 
 function dropSoundFromMix(id, wasInMix) {
+  cancelStart(id)
   state.sources.get(id)?.dispose()
   state.sources.delete(id)
   engine.removeSoundMeter(id)
@@ -1750,12 +1782,25 @@ function dropSoundFromMix(id, wasInMix) {
   state.mutedSounds.delete(id)
   // Deleting a library sound that was in the loaded preset drops it from the
   // preset too (currentMixSounds no longer lists it).
-  if (wasInMix) autosaveActivePreset()
+  if (!wasInMix) return
+  // Not left for the real delete when the Undo message closes: after a restart
+  // before that, the sound would sit in whichever preset is open.
+  persistIncluded(id, false)
+  autosaveActivePreset()
 }
 
 async function relinkSound(id) {
   await api.library.relink(id)
   await refreshList()
+}
+
+// Starts these sounds one after the other, skipping any that left the mix
+// while the ones before it loaded.
+async function startIncluded(ids) {
+  for (const id of ids) {
+    const entry = state.library.find((s) => s.id === id)
+    if (entry && state.included.has(id)) await startPlayback(id, entry)
+  }
 }
 
 // Named (not inline) so the tray's "Play / Pause" menu item can trigger
@@ -1767,10 +1812,7 @@ async function toggleGlobalPlayback() {
   } else {
     mixPaused = false
     await engine.resume()
-    for (const id of [...state.included]) {
-      const entry = state.library.find((s) => s.id === id)
-      if (entry) await startPlayback(id, entry)
-    }
+    await startIncluded([...state.included])
   }
 }
 
@@ -2133,13 +2175,12 @@ function currentMixSounds() {
 // doesn't hammer electron-store's synchronous file write. The explicit "Save
 // changes to X" button stays as a save-now affordance but is rarely needed.
 //
-// - `presetAutosaveReady` gates out the startup sequence (restoreLastActive-
-//   Preset + maybeResumeOnLaunch fire startPlayback for each resumed sound
-//   before the user has touched anything - no need to rewrite the preset with
-//   what it already contains).
+// - `presetAutosaveReady` gates out the startup sequence, until the last
+//   preset is restored.
 // - `presetAutosaveLoading` gates out loadPreset() itself, which mutates
 //   state.included / state.volumes heavily while converging on the preset's
-//   own contents.
+//   own contents. An edit the user makes meanwhile is saved once the load ends
+//   (`presetEditedWhileLoading`): the mix is not complete before.
 // - An empty mix is never persisted (matches the explicit button's own rule)
 //   so toggling a preset's last sound off doesn't blow the preset away.
 // - The pending write captures the preset id and bails if the active preset
@@ -2152,6 +2193,9 @@ const PRESET_AUTOSAVE_DEBOUNCE_MS = 1200
 const PILL_SAVING_MIN_MS = 1100
 let presetAutosaveReady = false
 let presetAutosaveLoading = false
+let presetEditedWhileLoading = false
+// Bumped by every loadPreset: an older load still running stops at its next step.
+let presetLoadRun = 0
 let presetAutosaveTimer = null
 // Owner inbox (2026-09-12): "Autosave should be a toggle on the preset
 // modal" - a plain opt-out for the whole autosave behavior above, on by
@@ -2201,7 +2245,11 @@ async function writePresetWithPill(presetId) {
 }
 
 function autosaveActivePreset() {
-  if (!presetAutosaveReady || presetAutosaveLoading) return
+  if (!presetAutosaveReady) return
+  if (presetAutosaveLoading) {
+    presetEditedWhileLoading = true
+    return
+  }
   const presetId = state.activePresetId
   if (!presetId) return
   presetEditSeq++
@@ -2351,25 +2399,33 @@ els.presetAutosaveToggle.addEventListener('change', () => {
 // (just a volume update) instead of being stopped and immediately restarted.
 // play: false (the pill's Cancel on a paused mix) restores the preset's
 // sounds and volumes without starting any of them.
+// Sounds load one after the other, so another preset can be opened before this
+// one is done: only the newest load goes on (the older one would add its sounds
+// to the new preset's mix, and autosave would keep them there).
 async function loadPreset(preset, { play = true } = {}) {
+  const run = ++presetLoadRun
   // Land any pending autosave against the *current* preset before we switch
   // away from it, then suppress autosave for the duration of this load (it
   // churns state.included / state.volumes heavily while converging on the
   // new preset's own contents).
   await flushPresetAutosave()
+  if (run !== presetLoadRun) return
   presetAutosaveLoading = true
-  try {
-    await loadPresetInner(preset, { play })
-  } finally {
-    presetAutosaveLoading = false
-  }
+  presetEditedWhileLoading = false
   // A fresh load matches its saved preset. Old undo entries would be wrong now
   // (this also covers the unsaved-changes pill's Cancel, which reloads).
   history.clear()
+  try {
+    await loadPresetInner(preset, { play, isNewest: () => run === presetLoadRun })
+  } finally {
+    if (run === presetLoadRun) presetAutosaveLoading = false
+  }
+  if (run !== presetLoadRun) return
   if (presetDirty) setPresetDirty(false)
+  if (presetEditedWhileLoading) autosaveActivePreset()
 }
 
-async function loadPresetInner(preset, { play = true } = {}) {
+async function loadPresetInner(preset, { play, isNewest }) {
   // A group solo from the *previous* preset means nothing once its sounds
   // are gone from the mix - releasing it here avoids leaving unrelated
   // sounds from the newly-loaded preset stuck muted by a stale solo.
@@ -2378,6 +2434,7 @@ async function loadPresetInner(preset, { play = true } = {}) {
 
   const newIds = new Set(preset.sounds.map((s) => s.soundId))
 
+  for (const id of [...state.loading]) if (!newIds.has(id)) cancelStart(id)
   for (const id of [...state.included]) {
     if (!newIds.has(id)) {
       state.included.delete(id)
@@ -2387,6 +2444,7 @@ async function loadPresetInner(preset, { play = true } = {}) {
   }
 
   await engine.resume()
+  if (!isNewest()) return
 
   // Per-preset sound overrides (planned 2026-09-12, "presets as primary
   // context"): activePresetId/activePresetSounds must be current, and
@@ -2405,14 +2463,20 @@ async function loadPresetInner(preset, { play = true } = {}) {
   api.settings.setLastActivePresetId(preset.id)
   setActivePresetIndicator(preset.name)
 
+  // All volumes first, so one changed while the sounds load is not set back.
+  for (const item of preset.sounds) {
+    state.volumes.set(item.soundId, item.volume)
+    if (state.playing.has(item.soundId)) state.sources.get(item.soundId)?.setVolume(effectiveVolume(item.soundId))
+  }
+  const alreadyIn = new Set(state.included)
   for (const item of preset.sounds) {
     const entry = state.library.find((s) => s.id === item.soundId)
-    if (!entry || entry.status === 'missing') continue
-    state.volumes.set(item.soundId, item.volume)
-    if (state.playing.has(item.soundId)) {
-      state.sources.get(item.soundId)?.setVolume(item.volume)
-    } else if (play) {
-      await startPlayback(item.soundId, entry)
+    if (!entry || entry.status === 'missing' || pendingDeletes.has(item.soundId)) continue
+    if (alreadyIn.has(item.soundId) && !state.included.has(item.soundId)) continue // taken out meanwhile
+    if (state.playing.has(item.soundId)) continue
+    if (play) {
+      await startPlayback(item.soundId, entry, { edit: false })
+      if (!isNewest()) return
     } else if (!state.included.has(item.soundId)) {
       state.included.add(item.soundId)
       persistIncluded(item.soundId, true)
@@ -2617,9 +2681,7 @@ async function maybeResumeOnLaunch(settings) {
   if (toResume.length === 0) return
 
   await engine.resume()
-  for (const entry of toResume) {
-    await startPlayback(entry.id, entry)
-  }
+  await startIncluded(toResume.map((entry) => entry.id))
 }
 
 // BUG FIX (reported directly, "actively harmful": "every app restart/update
@@ -2857,10 +2919,11 @@ export function mount(container) {
     els.presetAutosaveToggle.checked = presetAutosaveUserEnabled
     await refreshList()
     await restoreLastActivePreset(settings)
-    await maybeResumeOnLaunch(settings)
-    // Startup is done converging on the restored/resumed state - from here on,
-    // mix edits are the user's and should autosave into the loaded preset.
+    // The mix is the restored one now - from here on, edits are the user's and
+    // should autosave into the loaded preset, also while the sounds resume
+    // (resuming adds none, so it saves nothing by itself).
     presetAutosaveReady = true
+    await maybeResumeOnLaunch(settings)
   })
   // mount() only ever runs once (TabHost lazily mounts each tab a single
   // time), so this is a one-time listener registration, not a per-mount leak.
