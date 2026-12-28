@@ -13,7 +13,7 @@ merged into `ui-redesign` adds a bullet there, newest first, so the Nightly
 ## v2.0.0 — Desktop 2.0 (Nightly, in progress)
 
 - **Fixed: a sound longer than 10 minutes keeps looping while Noctívago is in the tray or behind another window.** It used to play to its end once and then stay silent.
-- **Fixed: occasional and scheduled sounds keep their timing in the tray.** With nothing else playing, they could come up to a minute late. A schedule you change also counts at once, not after the old wait.
+- **Fixed: occasional and scheduled sounds keep their timing in the tray.** After more than five minutes of silence, the next one could come up to a minute late. A schedule you change also counts at once, not after the old wait.
 - **Fixed: a file that cannot be read no longer keeps the rest of the mix from starting.**
 - **Fixed: Pause and Play in quick succession no longer doubles a loop**, which made it louder until the app was restarted.
 - **Fixed: a sleep timer that ran out while the computer was asleep no longer shuts it down when you wake it.** More than 5 minutes late, it only stops the sounds.
