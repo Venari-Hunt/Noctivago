@@ -70,13 +70,13 @@ function renderState(state) {
   if (status === 'available' && state.version) offeredVersion = state.version
 
   els.title.textContent =
-    status === 'whats-new' ? `What's new in v${state.version}` : TITLES[status] || TITLES.idle
+    status === 'whats-new' ? `What's new in v${state.version}` : state.title || TITLES[status] || TITLES.idle
 
   const messages = {
     checking: 'Looking for a newer version of Noctívago…',
     available: `Noctívago ${state.version} is available. You have ${cur || 'an older version'}.`,
     downloading: 'The app will restart to finish installing once the download completes.',
-    downloaded: 'Restarting to finish installing…',
+    downloaded: state.waiting ? 'The app will restart to finish installing once the export is done.' : 'Restarting to finish installing…',
     'not-available': `You already have the latest version${cur ? ` (${cur})` : ''}.`,
     error: state.message || 'Could not check for updates. Check your internet connection and try again later.',
     dev: 'Update checking only works in the installed version of Noctívago.',
@@ -149,8 +149,8 @@ function renderState(state) {
   toggle(els.download, status === 'available')
   toggle(els.retry, status === 'error')
   els.close.textContent =
-    status === 'available' ? 'Not now' : status === 'downloading' ? 'Hide' : 'Close'
-  els.close.disabled = status === 'downloaded'
+    status === 'available' ? 'Not now' : status === 'downloading' || state.waiting ? 'Hide' : 'Close'
+  els.close.disabled = status === 'downloaded' && !state.waiting
 }
 
 // Opened from Settings ("Check for updates"). Kicks a fresh check and shows

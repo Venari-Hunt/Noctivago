@@ -12,6 +12,11 @@ merged into `ui-redesign` adds a bullet there, newest first, so the Nightly
 
 ## v2.0.0 — Desktop 2.0 (Nightly, in progress)
 
+- **Fixed: an update that fails to download says so and can be tried again.** The window used to stay on "Downloading update…" for good.
+- **Fixed: "Not now" and a change of update channel stop an update at any point before the restart.** One waiting for an export to end was installed all the same.
+- **Fixed: an update that is ready during an export says that it is waiting**, and its window can be closed. It used to say "Restarting" with no way out until the export ended.
+- **Fixed: a shorter time between Fluctuation changes counts at once.** The old one, up to 5 minutes, used to run out first.
+- **Fixed: more than 24 days between update checks no longer makes the app check without a pause.**
 - **Fixed: a whole folder moved into a watched folder is added right away.** Its sounds used to appear only after a restart.
 - **Fixed: a file another program is still writing no longer causes an error when it lands in a watched folder.** Noctívago tries again until the file is free, for up to about four minutes.
 - **Fixed: a sound longer than 10 minutes keeps looping while Noctívago is in the tray or behind another window.** It used to play to its end once and then stay silent.

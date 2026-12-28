@@ -139,6 +139,9 @@ export class Modulator {
     this.tau = Math.max(0, transitionSeconds / 3)
     // Keep an in-flight target inside any freshly narrowed bounds.
     this.target = Math.min(this.max, Math.max(this.min, this.target))
+    // A shorter gap counts at once, not after the old one (up to 5 minutes).
+    const now = performance.now()
+    if (this._nextChangeAt > now + this.changeMaxSeconds * 1000) this._nextChangeAt = now + this._nextIntervalMs()
   }
 
   _nextIntervalMs() {
