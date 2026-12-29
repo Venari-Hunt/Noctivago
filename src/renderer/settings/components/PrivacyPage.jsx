@@ -8,7 +8,7 @@ export function PrivacyPage() {
     <>
       <Group title="What stays and what leaves">
         <p className="prose">
-          Your sounds, presets, settings and logs stay on this PC. Noctívago has no account, no analytics and no crash reports. It only
+          Your sounds, presets, settings and logs stay on this PC. Noctívago has no account, no analytics and no automatic crash reports. It only
           goes online when you use Freesound, import from a link, open Community, browse plugins, or check for updates.
         </p>
       </Group>
@@ -23,8 +23,8 @@ export function PrivacyPage() {
       </Group>
       <Group title="Logs and bug reports">
         <SettingItem
-          name="Copy logs and Report a bug"
-          description="Logs are kept on this PC. Copy logs only copies them to your clipboard. Report a bug opens a GitHub issue with versions and the end of the log, and sends it only if you submit."
+          name="Copy logs and Report a problem"
+          description="Logs are kept on this PC. Copy logs only copies them to your clipboard. Report a problem sends nothing until you press Send: your words, a picture of this window if you leave it in, the versions, the last buttons clicked and the end of the log, without your Windows name or email. It goes to the people who make Noctívago."
         />
       </Group>
     </>

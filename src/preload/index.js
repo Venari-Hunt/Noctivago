@@ -36,7 +36,8 @@ const api = {
   },
   troubleshooting: {
     copyLogs: () => ipcRenderer.invoke('troubleshooting:copyLogs'),
-    reportBug: () => ipcRenderer.invoke('troubleshooting:reportBug')
+    bugReportFacts: () => ipcRenderer.invoke('troubleshooting:bugReportFacts'),
+    windowPicture: () => ipcRenderer.invoke('troubleshooting:windowPicture')
   },
   autoUpdate: {
     checkNow: () => ipcRenderer.invoke('autoUpdate:checkNow'),

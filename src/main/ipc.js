@@ -25,7 +25,7 @@ import { beginExport, endExport, isExportInProgress, requestExportCancel, clearE
 import { killRunningFfmpeg } from './ffmpeg/runFfmpeg.js'
 import { renderComposite } from './ffmpeg/composite.js'
 import { bakedMembers } from './ffmpeg/compositeRecipe.js'
-import { copyLogs, reportBug } from './troubleshooting.js'
+import { copyLogs, bugReportFacts, windowPicture } from './troubleshooting.js'
 import { getLoadablePlugins, describePlugins } from './plugins/registry.js'
 import { invokePlugin } from './plugins/invoke.js'
 import { pluginMigrationSettled, takeStartupNotices } from './plugins/migration.js'
@@ -107,7 +107,8 @@ export function registerIpcHandlers() {
   ipcMain.handle('settings:setSkipRemixLeaveConfirmEnabled', (_event, enabled) => setSkipRemixLeaveConfirmEnabled(enabled))
   ipcMain.handle('settings:setDeveloperToolsEnabled', (_event, enabled) => setDeveloperToolsEnabled(enabled))
   ipcMain.handle('troubleshooting:copyLogs', () => copyLogs())
-  ipcMain.handle('troubleshooting:reportBug', () => reportBug())
+  ipcMain.handle('troubleshooting:bugReportFacts', () => bugReportFacts())
+  ipcMain.handle('troubleshooting:windowPicture', (event) => windowPicture(event.sender))
   ipcMain.handle('settings:setFasterExportEnabled', (_event, enabled) => setFasterExportEnabled(enabled))
   ipcMain.handle('settings:setParallelMixdownEnabled', (_event, enabled) => setParallelMixdownEnabled(enabled))
   ipcMain.handle('settings:setExportVideoMode', (_event, mode) => setExportVideoMode(mode))

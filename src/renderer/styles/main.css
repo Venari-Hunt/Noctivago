@@ -69,6 +69,27 @@
   --shadow-pop: 0 12px 32px rgba(0, 0, 0, 0.7);
   /* Matches titleBarOverlay.height in src/main/index.js. */
   --title-bar-h: 48px;
+  /* Room for min/max/close, which Windows draws. */
+  --window-buttons-w: 138px;
+  /* The shared bug report form (toolbar/bug-report.js) is sealed off and reads the design system's token names. */
+  --color-raised: var(--surface-alt);
+  --color-surface: var(--surface);
+  --color-sunken: var(--bg-studio);
+  --color-border: var(--border-strong);
+  --color-control-border: var(--text-faint);
+  --color-text: var(--text);
+  --color-text-muted: var(--text-dim);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--tint);
+  --color-accent-ink: var(--tint-ink);
+  --color-selected-edge: var(--accent-press);
+  --color-positive: var(--success);
+  --color-negative: var(--danger-ink);
+  --color-info: var(--chip-blue-ink);
+  --color-focus: var(--focus-ring);
+  --color-shadow-pop: var(--shadow-pop);
+  --btn-fill: var(--surface-raised);
+  --radius-card: var(--radius-lg);
 }
 
 * {
@@ -129,7 +150,7 @@ body {
   /* Desktop 2.0 step 13d (mock .ttl): name left, preset pill centered in the
      window, the right column left free for the window buttons. */
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(138px, 1fr);
+  grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr);
   align-items: center;
   height: var(--title-bar-h);
   padding: 0 0 0 var(--space-3);
@@ -156,6 +177,39 @@ body {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+/* Ends where the window buttons begin. */
+.title-bar-end {
+  display: flex;
+  justify-content: flex-end;
+  height: 100%;
+  padding-right: calc(100vw - env(titlebar-area-width, calc(100vw - var(--window-buttons-w))));
+}
+
+/* The same shape as the window buttons beside it. */
+.bug-btn {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+}
+
+.bug-btn:hover,
+.bug-btn[aria-expanded='true'] {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.bug-btn:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
 }
 
 /* Media bar (step 13d, the mock's .mbar): the mix's Play in the middle,

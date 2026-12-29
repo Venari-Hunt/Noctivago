@@ -1,10 +1,8 @@
 import fs from 'node:fs'
-import { app, clipboard, shell } from 'electron'
+import { app, clipboard } from 'electron'
 import log from 'electron-log/main'
 import { describePlugins } from './plugins/registry.js'
-import { buildReport, issueUrl } from '../shared/bugReport.js'
-
-const REPO_URL = 'https://github.com/Venari-Hunt/Noctivago'
+import { buildReport, reportLog } from '../shared/logText.js'
 
 function readLog() {
   try {
@@ -25,8 +23,13 @@ export function copyLogs() {
   return { ok: true }
 }
 
-// Report a bug: opens a GitHub issue prefilled with versions and the log tail.
-export function reportBug() {
-  shell.openExternal(issueUrl(REPO_URL, snapshot()))
-  return { ok: true }
+// The bug report form (renderer/toolbar/bugButton.js): what it lists under "What gets sent with it".
+export function bugReportFacts() {
+  const now = snapshot()
+  return { version: now.appVersion, log: reportLog(now) }
+}
+
+// Only the app's own window, never the screen.
+export async function windowPicture(webContents) {
+  return (await webContents.capturePage()).toJPEG(90)
 }

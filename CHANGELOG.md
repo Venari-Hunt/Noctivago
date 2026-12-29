@@ -12,6 +12,7 @@ merged into `ui-redesign` adds a bullet there, newest first, so the Nightly
 
 ## v2.0.0 — Desktop 2.0 (Nightly, in progress)
 
+- **New: a bug button at the top of the window, beside minimize.** Write one line, click the spot on a picture of the window, and send. No GitHub account needed, and it lists everything that goes with it before you press Send. Settings > Advanced > Report a problem opens the same form.
 - **Fixed: an update that fails to download says so and can be tried again.** The window used to stay on "Downloading update…" for good.
 - **Fixed: "Not now" and a change of update channel stop an update at any point before the restart.** One waiting for an export to end was installed all the same.
 - **Fixed: an update that is ready during an export says that it is waiting**, and its window can be closed. It used to say "Restarting" with no way out until the export ended.
