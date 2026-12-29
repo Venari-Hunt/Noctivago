@@ -4,7 +4,8 @@
 // says so here. Plugins get the same call as app.notifications.show().
 //
 // notify({ message, title?, tone?, key?, timeoutMs?, actions? }) -> { close }
-//   tone: 'info' (default) | 'success' | 'error'
+//   tone: 'info' (default) | 'success' | 'error'. An error gets a Report button,
+//        which opens the bug report form with the error already written.
 //   key: a notification with the same key replaces the old one in place
 //        (e.g. "waiting to update" -> "updated")
 //   timeoutMs: auto-close after this long; hovering pauses it. Omitted = it
@@ -21,6 +22,7 @@
 // "undo"), centered above the player bar.
 
 import { mockIconSvg } from '../components/mockIcons.jsx'
+import { openBugReport } from '../toolbar/bugButton.js'
 
 const MAX_VISIBLE = 4
 const byKey = new Map()
@@ -38,6 +40,10 @@ function ensureStack() {
 }
 
 export function notify({ message, title, tone = 'info', key, timeoutMs, countdown = false, actions = [], onClose }) {
+  if (tone === 'error') {
+    const words = `${[title, message].filter(Boolean).join(': ')}\n`
+    actions = [...actions, { label: 'Report', icon: 'bug', onClick: () => openBugReport(words) }]
+  }
   const host = ensureStack()
   const card = document.createElement('div')
   card.className = `notify notify-${tone}`

@@ -86,4 +86,16 @@ describe('Report a problem', () => {
     await form().waitFor({ state: 'hidden' })
     assert.equal(await page.evaluate(() => document.activeElement.className), 'bug-btn')
   })
+
+  test('an error message has a Report button that writes the error in the form', async () => {
+    // the dev fixture that fails to start on purpose
+    const toast = page.locator('.notify-error').first()
+    const title = await toast.locator('.notify-title').innerText()
+    await toast.getByRole('button', { name: 'Report', exact: true }).click()
+    await form().waitFor()
+    const words = await form().locator('.words').inputValue()
+    assert.ok(words.startsWith(`${title}: Couldn't start`), words)
+    await page.keyboard.press('Escape')
+    await form().waitFor({ state: 'hidden' })
+  })
 })
