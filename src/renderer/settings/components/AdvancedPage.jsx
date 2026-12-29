@@ -3,8 +3,8 @@ import { Group } from './Group.jsx'
 import { SettingItem } from './SettingItem.jsx'
 import { Toggle } from './Toggle.jsx'
 
-// Tools for finding out what went wrong: DevTools, the log, a prefilled bug report.
-export function AdvancedPage({ settings, api, troubleshooting }) {
+// Tools for finding out what went wrong: DevTools, the log, the bug report form.
+export function AdvancedPage({ settings, api, troubleshooting, onReportBug }) {
   const [copied, setCopied] = useState(false)
 
   async function copyLogs() {
@@ -21,8 +21,8 @@ export function AdvancedPage({ settings, api, troubleshooting }) {
       <SettingItem name="Copy logs" description="The last 200 lines of the log plus the app and plugin versions, ready to paste.">
         <button className="btn" type="button" onClick={copyLogs}>{copied ? 'Copied' : 'Copy'}</button>
       </SettingItem>
-      <SettingItem name="Report a bug" description="Opens a GitHub issue with the versions and the end of the log filled in. You review it before sending.">
-        <button className="btn" type="button" onClick={() => troubleshooting.reportBug()}>Open</button>
+      <SettingItem name="Report a problem" description="Write one line, point at the problem on a picture of this window, and send. The bug button at the top opens the same form.">
+        <button className="btn" type="button" onClick={() => onReportBug()}>Open</button>
       </SettingItem>
     </Group>
   )

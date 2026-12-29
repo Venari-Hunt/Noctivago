@@ -13,6 +13,7 @@ import { PrivacyPage } from './PrivacyPage.jsx'
 import { HelpPage } from './HelpPage.jsx'
 import { AdvancedPage } from './AdvancedPage.jsx'
 import { AboutPage } from './AboutPage.jsx'
+import { openBugReport } from '../../toolbar/bugButton.js'
 
 // The Settings page (a tab with no tab-bar button, see settings/index.jsx):
 // the list of pages on the left, the chosen page in a column on the right.
@@ -91,7 +92,7 @@ export function SettingsPage({ noctivago, initialPage = null }) {
       case 'help':
         return <HelpPage />
       case 'advanced':
-        return <AdvancedPage settings={settings} api={api} troubleshooting={noctivago.troubleshooting} />
+        return <AdvancedPage settings={settings} api={api} troubleshooting={noctivago.troubleshooting} onReportBug={openBugReport} />
       case 'privacy':
         return <PrivacyPage />
       case 'about':

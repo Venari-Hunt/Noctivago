@@ -1,3 +1,5 @@
+// First: its key listener has to sit in front of the app's shortcuts.
+import { mountBugButton } from './toolbar/bugButton.js'
 import { createTabHost } from './core/TabHost.js'
 import { loadPlugins } from './core/PluginLoader.js'
 import { installSliderDoubleClickReset } from './core/sliderReset.js'
@@ -15,6 +17,7 @@ import { mountToolbar, setToolbarHandlers, setSettingsOpen } from './toolbar/ind
 import { mount as mountMixerTab, onShow as onShowMixerTab, onHide as onHideMixerTab } from './tabs/mixer/index.js'
 
 mountToolbar(document.getElementById('toolbar'), document.getElementById('nav-end'), document.getElementById('preset-pill-slot'))
+mountBugButton(document.getElementById('bug-button-slot'))
 installSliderDoubleClickReset()
 installKnobSelect()
 installNumberBoxStepper()

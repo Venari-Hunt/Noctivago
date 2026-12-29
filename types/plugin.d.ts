@@ -242,7 +242,8 @@ export interface NoctivagoApi {
   }
   troubleshooting: {
     copyLogs(): Promise<{ ok: boolean }>
-    reportBug(): Promise<{ ok: boolean }>
+    bugReportFacts(): Promise<{ version: string; log: string }>
+    windowPicture(): Promise<Uint8Array>
   }
   autoUpdate: {
     checkNow(): Promise<any>

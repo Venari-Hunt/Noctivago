@@ -1,6 +1,6 @@
 import { test, describe } from 'node:test'
 import assert from 'node:assert/strict'
-import { tailLines, versionLines, buildReport, issueUrl, ISSUE_LOG_CHARS } from '../src/shared/bugReport.js'
+import { tailLines, versionLines, buildReport, reportLog } from '../src/shared/logText.js'
 
 describe('tailLines', () => {
   test('keeps the last N lines and drops trailing blanks', () => {
@@ -20,11 +20,10 @@ describe('report', () => {
     const r = buildReport({ appVersion: '1', plugins: [], log: 'boom' })
     assert.ok(r.startsWith('Noctívago 1\n') && r.endsWith('boom'))
   })
-  test('issue link cuts the log and decodes back to the body', () => {
-    const url = issueUrl('https://github.com/o/r', { appVersion: '2', plugins, log: 'x'.repeat(50000) })
-    assert.ok(url.startsWith('https://github.com/o/r/issues/new?body='))
-    const body = decodeURIComponent(url.split('body=')[1])
-    assert.ok(body.includes('Noctívago 2') && body.includes('Remix 1.2.0'))
-    assert.ok(body.length < ISSUE_LOG_CHARS + 400)
+  test('the form gets at most 50 lines, the plugins last', () => {
+    const lines = reportLog({ plugins, log: 'x\n'.repeat(80) }).split('\n')
+    assert.equal(lines.length, 50)
+    assert.equal(lines.at(-1), 'Plugins: Remix 1.2.0, x ?')
+    assert.equal(reportLog({ plugins: [], log: '' }), 'Plugins: none')
   })
 })
