@@ -615,7 +615,7 @@ export function registerIpcHandlers() {
   // Baking without it would drop that layer from the sound for good, so the bake stops and says which one.
   function compositeProblem(resolved) {
     const gone = resolved.find((m) => m.missing != null)
-    if (gone) return `${gone.missing ? `"${gone.missing}"` : "A layer's sound"} is missing. Pick another sound for that layer, or mute it.`
+    if (gone) return `${gone.missing ? `"${gone.missing}"` : "A layer's sound"} is missing. Pick another sound for that layer, or take it out.`
     return resolved.length < 2 ? 'Choose at least two sounds' : null
   }
 
