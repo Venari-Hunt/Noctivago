@@ -233,6 +233,10 @@ export function listWatchedFolders() {
   return refreshed
 }
 
+function knownPaths() {
+  return new Set(store.get('sounds').map((s) => normalizePath(s.originalPath)))
+}
+
 // A file already registered under any storage mode (manually added, or
 // picked up by a previous scan of this or another watched folder) is never
 // re-imported - compares by resolved/lowercased originalPath, so a "copied"
@@ -250,8 +254,14 @@ function hasSoundForPath(filePath) {
 // apply at import time is a watched folder's own subfolder structure (see
 // scanWatchedFolder/watchFolders.js below); every other import path already
 // passes nothing and is unaffected.
-export function importIfNew(filePath, keepCopy, tags = []) {
+//
+// `known`: the paths in the library when a scan began (knownPaths). Each look
+// at the library reads its whole file, so a scan skips what it knows first.
+export function importIfNew(filePath, keepCopy, tags = [], known = null) {
   if (!AUDIO_EXTENSIONS.includes(path.extname(filePath).slice(1).toLowerCase())) return null
+  if (known?.has(normalizePath(filePath))) return null
+  // The app's own copies and working files: with "keep a copy" on, each one added would be another file to add, without end.
+  if (/^(sounds|clips|reverb-ir|snapshots|[^\\/]+-tmp)[\\/]/i.test(path.relative(app.getPath('userData'), filePath))) return null
   if (hasSoundForPath(filePath)) return null
   const sound = addSound({ path: filePath, name: path.parse(filePath).name, keepCopy })
   return tags.length > 0 ? updateTags(sound.id, tags) : sound
@@ -271,9 +281,10 @@ export function importIfNew(filePath, keepCopy, tags = []) {
 export async function scanWatchedFolder(entry) {
   if (!fs.existsSync(entry.path)) return []
   const added = []
+  const known = knownPaths()
   await walkFilesRecursive(entry.path, (dirent, containingDir) => {
     const filePath = path.join(containingDir, dirent.name)
-    const sound = importIfNew(filePath, entry.keepCopy, tagsForWatchedFile(entry.path, containingDir))
+    const sound = importIfNew(filePath, entry.keepCopy, tagsForWatchedFile(entry.path, containingDir), known)
     if (sound) added.push(sound)
   })
   return added
@@ -333,9 +344,10 @@ export function removeWatchedFolder(id) {
 // between the manual tag and the derived ones.
 export async function addFolderSounds(folderPath, { keepCopy }) {
   const added = []
+  const known = knownPaths()
   await walkFilesRecursive(folderPath, (dirent, containingDir) => {
     const filePath = path.join(containingDir, dirent.name)
-    const sound = importIfNew(filePath, keepCopy, tagsForWatchedFile(folderPath, containingDir))
+    const sound = importIfNew(filePath, keepCopy, tagsForWatchedFile(folderPath, containingDir), known)
     if (sound) added.push(sound)
   })
   return added
@@ -674,7 +686,16 @@ export async function addRecordedSound({ name, buffer }) {
 // shipped v0.1.121 behavior.
 const DOWNLOAD_RW_TIMEOUT_MICROSECONDS = 30_000_000 // 30s
 
-async function downloadDirectAudio(parsed, { maxSeconds = 0, onProgress } = {}) {
+// Startup: what a stopped or failed download left behind.
+export function sweepDownloadTmp() {
+  try {
+    fs.rmSync(path.join(app.getPath('userData'), 'download-tmp'), { recursive: true, force: true })
+  } catch {
+    // locked - next start's sweep gets it
+  }
+}
+
+async function downloadDirectAudio(parsed, { maxSeconds = 0, onProgress, onChild } = {}) {
   const tmpDir = path.join(app.getPath('userData'), 'download-tmp')
   fs.mkdirSync(tmpDir, { recursive: true })
   const audioPath = path.join(tmpDir, `${crypto.randomUUID()}${STORED_AUDIO_EXT}`)
@@ -687,7 +708,8 @@ async function downloadDirectAudio(parsed, { maxSeconds = 0, onProgress } = {}) 
     onProgress:
       maxSeconds > 0 && onProgress
         ? (sec) => onProgress({ type: 'progress', percent: Math.max(0, Math.min(100, (sec / maxSeconds) * 100)) })
-        : undefined
+        : undefined,
+    onChild
   })
   return audioPath
 }
@@ -774,14 +796,10 @@ async function downloadViaChunks(url, { maxSeconds = 0, onProgress, onChild, sig
 // and { type:'progress', percent } as the download advances - the IPC
 // handler forwards each straight to the Add-from-link dialog.
 // A URL download is a single global operation (one progress channel, no
-// per-request id - see ipc.js), so one handle is enough to cancel it. Only
-// the yt-dlp stage is held here: it is the one that can run for minutes,
-// because YouTube throttles long uploads to roughly playback speed, while
-// the direct-audio attempt ahead of it either succeeds at full speed or
-// fails within seconds.
-let activeYtDlpChild = null
-let activeDownloadAbort = null
-let cancelRequested = false
+// per-request id - see ipc.js), so one handle is enough to cancel it. Each
+// download has its own, so starting another right after Cancel cannot bring
+// the first one back.
+let activeDownload = null // { cancelled, child, abort }
 
 // Killing yt-dlp alone isn't enough. With --download-sections yt-dlp hands
 // the actual transfer to an ffmpeg child, and on Windows child.kill() only
@@ -805,20 +823,34 @@ function killTree(child) {
   })
 }
 
-export function cancelAddSoundFromUrl() {
-  cancelRequested = true
-  activeDownloadAbort?.abort()
-  if (!activeYtDlpChild) return Boolean(activeDownloadAbort)
+function readableName(urlPart) {
   try {
-    killTree(activeYtDlpChild)
+    return decodeURIComponent(urlPart)
   } catch {
-    // already gone; the download's own rejection path still runs
+    return urlPart // a bare % in the address, like 100%.mp3
   }
+}
+
+export function cancelAddSoundFromUrl() {
+  const job = activeDownload
+  if (!job) return false
+  job.cancelled = true
+  job.abort.abort()
+  if (job.child) killTree(job.child)
   return true
 }
 
-export async function addSoundFromUrl({ name, url, maxSeconds }, onProgress) {
-  cancelRequested = false
+export async function addSoundFromUrl(request, onProgress) {
+  const job = { cancelled: false, child: null, abort: new AbortController() }
+  activeDownload = job
+  try {
+    return await downloadAndAdd(job, request, onProgress)
+  } finally {
+    if (activeDownload === job) activeDownload = null
+  }
+}
+
+async function downloadAndAdd(job, { name, url, maxSeconds }, onProgress) {
   let parsed
   try {
     parsed = new URL(url)
@@ -834,12 +866,25 @@ export async function addSoundFromUrl({ name, url, maxSeconds }, onProgress) {
   const cap = Number.isFinite(maxSeconds) && maxSeconds > 0 ? Math.round(maxSeconds) : 0
   if (cap > 0) onProgress?.({ type: 'step', message: `Limiting the download to the first ${Math.round(cap / 60)} min.` })
 
+  const onChild = (child) => {
+    job.child = child
+    child.once('close', () => {
+      if (job.child === child) job.child = null
+    })
+    // Cancelled between the request and the spawn - stop it right away.
+    if (job.cancelled) killTree(child)
+  }
+  const stopIfCancelled = () => {
+    if (job.cancelled) throw new Error('Download cancelled.')
+  }
+
   let audioPath
   let usedYtDlp = false
   try {
     onProgress?.({ type: 'step', message: 'Trying a direct audio download…' })
-    audioPath = await downloadDirectAudio(parsed, { maxSeconds: cap, onProgress })
+    audioPath = await downloadDirectAudio(parsed, { maxSeconds: cap, onProgress, onChild })
   } catch (directErr) {
+    stopIfCancelled()
     // yt-dlp.exe ships inside the installer, so "missing" in a real install
     // means something removed it - in practice an antivirus, which flags it
     // often enough that yt-dlp documents it themselves. Reporting directErr
@@ -855,44 +900,34 @@ export async function addSoundFromUrl({ name, url, maxSeconds }, onProgress) {
         'Antivirus software often quarantines it by mistake — check its quarantine and allow it, then reinstall Noctívago.'
       )
     }
-    const trackChild = (child) => {
-      activeYtDlpChild = child
-      // Cancelled between the request and the spawn - stop it right away.
-      if (cancelRequested) cancelAddSoundFromUrl()
-    }
     onProgress?.({ type: 'step', message: 'Not a direct audio file — handing it to yt-dlp (YouTube / video sites)…' })
-    activeDownloadAbort = new AbortController()
     try {
-      audioPath = await downloadViaChunks(parsed.toString(), { maxSeconds: cap, onProgress, onChild: trackChild, signal: activeDownloadAbort.signal })
+      audioPath = await downloadViaChunks(parsed.toString(), { maxSeconds: cap, onProgress, onChild, signal: job.abort.signal })
       usedYtDlp = true
     } catch (fastErr) {
-      if (cancelRequested) throw new Error('Download cancelled.')
+      stopIfCancelled()
       console.warn(`[addSoundFromUrl] fast download didn't apply, using plain yt-dlp: ${fastErr.message}`)
-    } finally {
-      activeDownloadAbort = null
-      activeYtDlpChild = null
     }
     if (!audioPath) {
       try {
-        audioPath = await downloadViaYtDlp(parsed.toString(), { maxSeconds: cap, onProgress, onChild: trackChild })
+        audioPath = await downloadViaYtDlp(parsed.toString(), { maxSeconds: cap, onProgress, onChild })
         usedYtDlp = true
       } catch (ytDlpErr) {
-        if (cancelRequested) throw new Error('Download cancelled.')
+        stopIfCancelled()
         // The direct-audio attempt always fails first for a watch-page URL, so
         // its message is noise; yt-dlp's is the one that says what went wrong
         // (a live stream, an unavailable video, a sign-in wall).
         throw new Error(`Couldn't download that link: ${ytDlpErr.message}`)
-      } finally {
-        activeYtDlpChild = null
       }
     }
   }
 
   try {
+    stopIfCancelled()
     onProgress?.({ type: 'progress', percent: 100 })
     onProgress?.({ type: 'step', message: 'Adding it to your library…' })
     const fallbackName =
-      (usedYtDlp ? null : decodeURIComponent(path.basename(parsed.pathname)).replace(/\.[^.]+$/, '')) || 'Downloaded audio'
+      (usedYtDlp ? null : readableName(path.basename(parsed.pathname)).replace(/\.[^.]+$/, '')) || 'Downloaded audio'
     return addSound({
       path: audioPath,
       name: name || fallbackName,

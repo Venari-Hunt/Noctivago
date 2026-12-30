@@ -11,7 +11,8 @@ import {
   rowToPreset,
   pickEvictions,
   parseRange,
-  countsAsDownload
+  countsAsDownload,
+  clientNetwork
 } from '../src/validate.js'
 
 const base = { name: 'Rainy cabin', author: 'Ana', soundCount: 3, rightsConfirmed: true }
@@ -130,4 +131,19 @@ describe('parseRange', () => {
     assert.equal(countsAsDownload({ suffix: 65536 }), true)
     assert.equal(countsAsDownload({ offset: 0, length: 100 }), false)
   })
+})
+
+test('one home counts once: IPv6 addresses of the same /64 are the same caller', () => {
+  assert.equal(clientNetwork('2804:14c:5b:0001:aaaa:bbbb:cccc:dddd'), clientNetwork('2804:14c:5B:1::7'))
+  assert.equal(clientNetwork('2804:14c::1'), '2804:14c:0:0::/64')
+  assert.notEqual(clientNetwork('2804:14c:5b:1::1'), clientNetwork('2804:14c:5b:2::1'))
+  assert.equal(clientNetwork('::1'), '0:0:0:0::/64')
+  assert.equal(clientNetwork('203.0.113.7'), '203.0.113.7')
+})
+
+test('a list request with an odd sort or page still gets a plain query', () => {
+  const list = (q) => parseListQuery(new URLSearchParams(q))
+  assert.equal(list('sort=constructor').sort, 'created_at DESC')
+  assert.equal(list('page=Infinity').page, 10000)
+  assert.equal(list('page=1e300').page, 10000)
 })

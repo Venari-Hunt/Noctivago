@@ -37,6 +37,14 @@ app.whenReady().then(async () => {
     )
     out.fromBuffer = (await portable.prepareImport(fs.readFileSync(target))).ok
 
+    // A preset someone tampered with: text where the audio commands expect numbers.
+    const bundle = portable.buildPortableBundle(preset.id)
+    Object.assign(bundle.manifest.sounds[0], { volume: 900, overrides: { filters: { gainDb: '1,anull' }, playMode: 'loop' } })
+    bundle.manifest.sounds[0].settings.filters.eq = [{ type: 'lowpass', freqHz: '900,anull', q: 1 }]
+    await portable.writePortableBundle(bundle, target)
+    const [odd] = (await portable.prepareImport(target)).sounds
+    out.tampered = [odd.volume, odd.overrides, odd.settings.filters.eq, odd.settings.filters.lowpassHz]
+
     const broken = fs.readFileSync(target)
     broken[broken.length >> 1] ^= 1
     out.broken = (await portable.prepareImport(broken)).error

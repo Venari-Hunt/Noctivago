@@ -17,6 +17,7 @@ export const LIMITS = {
   tagCount: 8,
   soundCountMax: 250,
   pageSizeMax: 48,
+  pageMax: 10_000,
   uploadsPerDay: 10,
   reportsPerDay: 30,
   reportsToHide: 3,
@@ -33,6 +34,17 @@ const ID_RE = /^[0-9a-f]{32}$/
 
 export function isValidAuthorKey(key) {
   return typeof key === 'string' && AUTHOR_KEY_RE.test(key)
+}
+
+// Who a caller is, for the daily limits and "three different people reported it". One home gets a whole /64 of IPv6
+// addresses, so only the first half counts; otherwise one person could be as many reporters as they like.
+export function clientNetwork(ip) {
+  if (!ip.includes(':')) return ip
+  const [head, tail] = ip.split('::')
+  const left = head ? head.split(':') : []
+  const right = tail ? tail.split(':') : []
+  const groups = tail === undefined ? left : [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill('0'), ...right]
+  return `${groups.slice(0, 4).map((g) => g.toLowerCase().replace(/^0+(?=.)/, '')).join(':')}::/64`
 }
 
 export function isValidPresetId(id) {
@@ -96,8 +108,8 @@ export function looksLikeZip(bytes) {
 
 export function parseListQuery(searchParams) {
   const q = cleanText(searchParams.get('q') ?? '', 80).replace(/\n/g, ' ')
-  const sortKey = SORTS[searchParams.get('sort')] ? searchParams.get('sort') : 'new'
-  const page = Math.max(1, Math.floor(Number(searchParams.get('page')) || 1))
+  const sortKey = Object.hasOwn(SORTS, searchParams.get('sort') ?? '') ? searchParams.get('sort') : 'new'
+  const page = Math.min(Math.max(1, Math.floor(Number(searchParams.get('page')) || 1)), LIMITS.pageMax)
   const rawSize = Math.floor(Number(searchParams.get('pageSize')) || 24)
   const pageSize = Math.min(Math.max(rawSize, 1), LIMITS.pageSizeMax)
   return { q, sort: SORTS[sortKey], sortKey, page, pageSize }

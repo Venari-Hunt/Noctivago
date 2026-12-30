@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { launchApp } from './launch.mjs'
+import { launchApp, waitInPage } from './launch.mjs'
 
 let app
 let page
@@ -163,7 +163,7 @@ describe('Composite', () => {
     }
     await settle(800)
     await panel().getByRole('button', { name: 'Make sound' }).click()
-    await page.waitForFunction(() => window.noctivago.library.list().then((l) => l.some((e) => e.name === 'E2E weld')), null, { timeout: 30000 })
+    await waitInPage(page, () => window.noctivago.library.list().then((l) => l.some((e) => e.name === 'E2E weld')), null, 30000)
     await openTab('Mixer')
     const names = await page.evaluate(() => window.noctivago.library.list().then((l) => l.map((e) => e.name)))
     assert.ok(names.includes('E2E weld'), `library has: ${names.join(', ')}`)
@@ -193,7 +193,7 @@ describe('Remix save as copy', () => {
     await panel().locator('.rx-item', { hasText: 'E2E sound' }).first().click()
     await settle(1500)
     await panel().getByRole('button', { name: 'Save as copy' }).click()
-    await page.waitForFunction(() => window.noctivago.library.list().then((l) => l.some((e) => e.name === 'E2E sound copy')), null, { timeout: 10000 })
+    await waitInPage(page, () => window.noctivago.library.list().then((l) => l.some((e) => e.name === 'E2E sound copy')), null, 10000)
   })
 })
 

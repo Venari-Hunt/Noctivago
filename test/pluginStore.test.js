@@ -66,6 +66,8 @@ describe('compareVersions', () => {
   test('a prerelease sorts before its release', () => {
     assert.ok(compareVersions('1.0.0-beta.1', '1.0.0') < 0)
     assert.ok(compareVersions('1.0.0', '1.0.0-beta.1') > 0)
+    assert.ok(compareVersions('0.5.0-nightly.20261230.10', '0.5.0-nightly.20261230.9') > 0)
+    assert.ok(compareVersions('0.5.0-nightly.20261231.1', '0.5.0-nightly.20261230.10') > 0)
   })
 })
 

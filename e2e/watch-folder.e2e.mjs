@@ -30,6 +30,8 @@ test('a whole folder moved in is added, tagged by its folders', () => {
   assert.deepEqual(result.moved, ['Rain', 'Heavy'])
 })
 
+test("the app's own copies are never added as new sounds", () => assert.equal(result.own, 0))
+
 test('a file another program still holds is added once it is free, without a crash', () => {
   assert.deepEqual([result.whileBusy, result.afterBusy], [false, true])
   assert.deepEqual(result.crashes, [])

@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { launchApp } from './launch.mjs'
+import { launchApp, waitInPage } from './launch.mjs'
 
 const SOUND_SEC = 3
 let app
@@ -106,7 +106,7 @@ async function previewedSounds() {
 const compositeNamed = (name) =>
   page.evaluate((n) => window.noctivago.library.list().then((l) => l.find((e) => e.name === n)?.compositeSource ?? null), name)
 const waitForComposite = (name) =>
-  page.waitForFunction((n) => window.noctivago.library.list().then((l) => l.some((e) => e.name === n)), name, { timeout: 30000 })
+  waitInPage(page, (n) => window.noctivago.library.list().then((l) => l.some((e) => e.name === n)), name, 30000)
 const soundId = (name) => page.evaluate((n) => window.noctivago.library.list().then((l) => l.find((e) => e.name === n)?.id), name)
 
 before(async () => {

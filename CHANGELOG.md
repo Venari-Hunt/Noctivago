@@ -12,6 +12,11 @@ merged into `ui-redesign` adds a bullet there, newest first, so the Nightly
 
 ## v2.0.0 — Desktop 2.0 (Nightly, in progress)
 
+- **Presets from other people are checked before use.** The settings inside a preset file, one sent to you or from the Community, are now checked when you import it.
+- **Fixed: removing a sound while its link downloads now stops the download.** A direct link to a file kept going, and the sound showed up later.
+- **Fixed: links with a % in the file name** (like 100%.mp3) can be added.
+- **Fixed: starting the app is faster with a big watched folder,** and a watched folder that holds the app's own copies no longer adds them again and again.
+- **Fixed: a plugin update that fails keeps the version you had.**
 - **New: a bug button at the top of the window, beside minimize.** Write one line, click the spot on a picture of the window, and send. No GitHub account needed, and it lists everything that goes with it before you press Send. Settings > Advanced > Report a problem opens the same form.
 - **New: a Report button on error messages**, such as a plugin that couldn't start or update. It opens the bug report form with the error already written.
 - **Fixed: an update that fails to download says so and can be tried again.** The window used to stay on "Downloading update…" for good.

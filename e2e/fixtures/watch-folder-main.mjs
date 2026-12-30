@@ -52,6 +52,11 @@ app.whenReady().then(async () => {
     fs.renameSync(path.join(run, 'Rain'), path.join(watched, 'Rain'))
     out.moved = (await until(() => has('roof')))?.tags ?? null
 
+    // A folder that holds the app's own copies would feed itself.
+    const own = path.join(dir, 'profile', 'sounds', 'own-copy.wav')
+    fs.writeFileSync(own, Buffer.alloc(5000, 1))
+    out.own = (await library.addFolderSounds(path.join(dir, 'profile'), { keepCopy: true })).length
+
     const busy = file('Watched', 'busy.wav')
     const release = await lock(busy)
     await sleep(4000)

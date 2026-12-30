@@ -80,3 +80,12 @@ export async function launchApp({ plugins = [], pickPath = null, communityUrl = 
     }
   }
 }
+
+/** Waits until `check`, run in the page, gives something true. For a check that asks the main process:
+    page.waitForFunction takes the promise itself as "true" and never waits (seen 2026-12-30). */
+export async function waitInPage(page, check, arg = null, timeout = 30000) {
+  for (const end = Date.now() + timeout; ; await page.waitForTimeout(100)) {
+    if (await page.evaluate(check, arg)) return
+    if (Date.now() > end) throw new Error(`Waited ${timeout} ms for ${check}`)
+  }
+}

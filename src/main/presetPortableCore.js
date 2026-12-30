@@ -10,6 +10,20 @@ export function isFreesoundSource(source) {
   return Number.isInteger(id) && id > 0
 }
 
+// A preset file can come from anyone, and its sound settings end up in ffmpeg commands. Only numbers, switches, the settings'
+// own words ("loop", "peaking", "07:30") and the text of tags and sync groups get through.
+const WORD = /^[a-z0-9:-]{1,40}$/i
+const FREE_TEXT = new Set(['tags', 'syncGroup'])
+
+export function cleanSettings(value, key = '', depth = 0) {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : undefined
+  if (typeof value === 'boolean' || value === null) return value
+  if (typeof value === 'string') return FREE_TEXT.has(key) ? value.slice(0, 100) : WORD.test(value) ? value : undefined
+  if (typeof value !== 'object' || depth > 6) return undefined
+  if (Array.isArray(value)) return value.slice(0, 5000).map((v) => cleanSettings(v, key, depth + 1)).filter((v) => v !== undefined)
+  return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, cleanSettings(v, k, depth + 1)]).filter(([, v]) => v !== undefined))
+}
+
 export function pickOverridable(settings) {
   const out = {}
   for (const key of OVERRIDABLE_SOUND_KEYS) {

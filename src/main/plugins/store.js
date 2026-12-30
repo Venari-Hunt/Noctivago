@@ -271,8 +271,22 @@ async function installNow(id) {
     fs.writeFileSync(path.join(staging, ORIGIN_FILE), JSON.stringify({ repo: entry.repo }))
 
     const target = local?.dir ?? path.join(root, id)
-    fs.rmSync(target, { recursive: true, force: true })
-    fs.renameSync(staging, target)
+    // The old copy only goes once the new one is in its place: a file another program holds must not cost the plugin.
+    const old = path.join(root, `.old-${id}`)
+    fs.rmSync(old, { recursive: true, force: true })
+    const replacing = fs.existsSync(target)
+    if (replacing) fs.renameSync(target, old)
+    try {
+      fs.renameSync(staging, target)
+    } catch (err) {
+      if (replacing) fs.renameSync(old, target)
+      throw err
+    }
+    try {
+      fs.rmSync(old, { recursive: true, force: true })
+    } catch {
+      // locked - the next install of this plugin clears it
+    }
   } catch (err) {
     fs.rmSync(staging, { recursive: true, force: true })
     throw err

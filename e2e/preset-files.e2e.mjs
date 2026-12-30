@@ -34,6 +34,10 @@ describe('preset files', () => {
     assert.equal(result.fromBuffer, true) // a community download
   })
 
+  test('text where a number belongs does not come in, the rest of the settings does', () => {
+    assert.deepEqual(result.tampered, [2, { filters: {}, playMode: 'loop' }, [{ type: 'lowpass', q: 1 }], 20000])
+  })
+
   test('a damaged file is refused', () => {
     assert.match(result.broken, /Checksum mismatch/)
   })

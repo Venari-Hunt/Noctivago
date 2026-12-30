@@ -74,10 +74,12 @@ function latestProgressSeconds(text) {
 
 // Runs ffmpeg to completion, ignoring stdout (used for operations that write
 // their result to a file passed in `args`, e.g. -y ... output.wav).
-// `onProgress(outputSeconds)` fires as the render advances, if given.
-export function runFfmpegToFile(args, { onProgress } = {}) {
+// `onProgress(outputSeconds)` fires as the render advances, if given;
+// `onChild(child)` hands over the process, for a caller that can stop it.
+export function runFfmpegToFile(args, { onProgress, onChild } = {}) {
   return new Promise((resolve, reject) => {
     const child = spawnFfmpeg(args)
+    onChild?.(child)
     const getStderrTail = captureStderrTail(child.stderr)
 
     if (onProgress) {
