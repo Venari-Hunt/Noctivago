@@ -116,4 +116,65 @@ describe('Export: Open folder and Cancel export', () => {
     const peaks = await page.evaluate(async () => { const [s] = await window.noctivago.library.list(); return window.noctivago.audio.getWaveformPeaks(s.id, 64) })
     assert.ok(Array.isArray(peaks) && peaks.length === 64, 'waveform peaks still load after a cancel')
   })
+
+  test('Cancel export leaves an earlier export of the same name as it was', async () => {
+    await reset()
+    const folder = path.join(outDir, 'E2E mix')
+    const earlier = path.join(folder, 'E2E mix - 8h.flac')
+    fs.writeFileSync(earlier, 'earlier export')
+    await page.locator('#export-length').fill('8:00:00')
+    await page.locator('#export-length').blur()
+    await page.locator('#export-run').click()
+    const cancel = panel().getByRole('button', { name: /Cancel export/ })
+    await cancel.waitFor({ timeout: 20000 })
+    // The render has to be writing for the check to mean anything.
+    const writing = () => fs.readdirSync(folder, { recursive: true }).some((n) => String(n).startsWith('.unfinished-') && String(n).endsWith('E2E mix - 8h.flac'))
+    for (let i = 0; i < 40 && !writing(); i++) await page.waitForTimeout(250)
+    assert.ok(writing(), 'the new export is being written in its own folder')
+    await cancel.click()
+    await panel().getByRole('heading', { name: 'Export cancelled' }).waitFor({ timeout: 30000 })
+    assert.equal(fs.readFileSync(earlier, 'utf8'), 'earlier export')
+    assert.deepEqual(fs.readdirSync(folder).filter((n) => n.startsWith('.unfinished-')), [], 'nothing of the cancelled one is left')
+  })
+
+  test('a video-only export gives the video its place and leaves an audio file from before alone', async () => {
+    const audio = path.join(outDir, 'Direct', 'Direct.flac')
+    fs.mkdirSync(path.dirname(audio))
+    fs.writeFileSync(audio, 'earlier export')
+    const result = await page.evaluate(async (outputPath) => {
+      const { noctivago } = window
+      const [s] = await noctivago.library.list()
+      await noctivago.settings.setExportVideoMode('video-only')
+      const run = await noctivago.export.run({ sounds: [{ soundId: s.id, name: s.name, playMode: 'loop', loopStart: 0, loopEnd: 3, filters: {}, volume: 0.5 }], durationSeconds: 5, format: 'flac', groups: [], fadeInSeconds: 0, fadeOutSeconds: 0, outputPath })
+      await noctivago.settings.setExportVideoMode('audio-only')
+      return run
+    }, audio)
+    assert.equal(result.ok, true, result.error)
+    assert.equal(result.videoPath, audio.replace('.flac', '.mkv'))
+    assert.ok(fs.statSync(result.videoPath).size > 5000)
+    assert.equal(fs.readFileSync(audio, 'utf8'), 'earlier export')
+    assert.deepEqual(fs.readdirSync(path.dirname(audio)).sort(), ['Direct.flac', 'Direct.mkv'])
+  })
+
+  test('a sound whose file is missing is named in the result', async () => {
+    const gone = path.join(outDir, 'gone.wav')
+    writeTone(gone)
+    await page.evaluate(async (p) => {
+      const { library, presets } = window.noctivago
+      const lost = await library.addSound({ path: p, name: 'E2E lost sound', keepCopy: false })
+      const [tone] = await library.list()
+      await presets.save({ name: 'E2E half', sounds: [{ soundId: tone.id, volume: 0.5 }, { soundId: lost.id, volume: 0.5 }] })
+    }, gone)
+    fs.renameSync(gone, gone + '.moved')
+    await page.reload()
+    await page.waitForSelector('#tab-bar .tab-button')
+    await app.dismissToasts()
+    await reset()
+    await page.locator('#export-preset').selectOption({ label: 'E2E half' })
+    await page.locator('#export-length').fill('0:00:05')
+    await page.locator('#export-length').blur()
+    await page.locator('#export-run').click()
+    await panel().getByText('Export finished').waitFor({ timeout: 60000 })
+    await panel().getByText('Left out, the audio file is missing: E2E lost sound').waitFor({ timeout: 5000 })
+  })
 })

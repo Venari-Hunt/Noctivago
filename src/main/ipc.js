@@ -21,6 +21,7 @@ import { suggestLoopPoints } from './ffmpeg/loopSuggest.js'
 import { extractSpectrogram } from './ffmpeg/spectrogram.js'
 import { exportMix } from './ffmpeg/exportMix.js'
 import { exportForPhone } from './phone/phoneBundle.js'
+import { stageExport } from './exportStaging.js'
 import { beginExport, endExport, isExportInProgress, requestExportCancel, clearExportCancel, isExportCancelRequested } from './exportState.js'
 import { killRunningFfmpeg } from './ffmpeg/runFfmpeg.js'
 import { renderComposite } from './ffmpeg/composite.js'
@@ -542,7 +543,9 @@ export function registerIpcHandlers() {
     // be running - see exportState.js.
     beginExport()
     clearExportCancel()
+    let staged = null
     try {
+      staged = stageExport(outputPath)
       const settings = getSettings()
       const result = await exportMix({
         sounds: resolvedSounds,
@@ -552,7 +555,7 @@ export function registerIpcHandlers() {
         groups,
         fadeInSeconds,
         fadeOutSeconds,
-        outputPath,
+        outputPath: staged.outputPath,
         onProgress,
         fasterExport: settings.fasterExport,
         parallelMixdown: settings.parallelMixdown,
@@ -572,13 +575,20 @@ export function registerIpcHandlers() {
       })
       // exportMix reports a killed ffmpeg as a failed result, not a throw.
       if (isExportCancelRequested()) throw new Error('Export cancelled.')
-      return result
+      if (!result.ok) return result
+      // A file ends up under another name when the earlier export is open in a player.
+      const placed = await staged.commit()
+      return {
+        ...result,
+        ...(result.videoPath ? { videoPath: placed.get(result.videoPath) } : {}),
+        ...(result.audioRemoved ? {} : { audioPath: placed.get(staged.outputPath) })
+      }
     } catch (err) {
       // Cancel export kills ffmpeg, which surfaces here as a failed render.
       if (!isExportCancelRequested()) throw err
-      try { fs.rmSync(outputPath, { force: true }) } catch { /* partial file, best effort */ }
       return { ok: false, cancelled: true, error: 'Export cancelled.' }
     } finally {
+      staged?.discard()
       endExport()
       // Left set, the cancel flag would stop every later ffmpeg in the app (waveforms, spectrograms, clip bakes).
       if (!isExportInProgress()) clearExportCancel()
