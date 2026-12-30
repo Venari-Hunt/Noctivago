@@ -137,16 +137,24 @@ describe('Remix', () => {
 })
 
 describe('Remix leave guard', () => {
-  test('leaving with an unsaved EQ band asks first; No stays, Yes leaves', async () => {
+  // Remix saves on its own after 3 s without an edit, and then there is nothing to ask about:
+  // each try to leave starts from an edit made just before it.
+  const editAndLeave = async () => {
+    await panel().getByRole('button', { name: 'Sound', exact: true }).first().click()
+    await panel().getByRole('button', { name: 'EQ', exact: true }).first().click()
+    await panel().getByRole('button', { name: 'Add band' }).first().click()
+    await panel().getByRole('button', { name: 'Preset', exact: true }).first().click() // a later test counts on Preset being the last mode
     await page.locator('#tab-bar .tab-button', { hasText: 'Composite' }).click()
     await settle()
+  }
+
+  test('leaving with an unsaved EQ band asks first; No stays, Yes leaves', async () => {
+    await editAndLeave()
     assert.ok(await page.locator('#editor-leave-confirm-yes').isVisible())
     await page.locator('#editor-leave-confirm-no').click()
     await settle()
     assert.equal(await page.evaluate(() => document.querySelector('.tab-button-active')?.dataset.tabId), 'remix')
-    await page.locator('#tab-bar .tab-button', { hasText: 'Composite' }).click()
-    await settle()
-    // Failed once in about 30 runs (2026-12-30) with no cause found: say what the app was showing.
+    await editAndLeave()
     const state = await page.evaluate(() => ({ tab: document.querySelector('.tab-button-active')?.dataset.tabId, question: document.querySelector('#editor-leave-confirm')?.className, sound: document.querySelector('#editor-sound-name')?.textContent }))
     assert.ok(await page.locator('#editor-leave-confirm-yes').isVisible(), `the question did not come back: ${JSON.stringify(state)}`)
     await page.locator('#editor-leave-confirm-yes').click()
