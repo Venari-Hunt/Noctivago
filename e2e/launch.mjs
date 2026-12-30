@@ -2,7 +2,7 @@
 // owner's library is never touched, and drives it over the DevTools port
 // (the same way scripts/cdp-shot.mjs does). Muted: no sound during tests.
 import { chromium } from 'playwright-core'
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import net from 'node:net'
 import { createRequire } from 'node:module'
 import path from 'node:path'
@@ -71,6 +71,9 @@ export async function launchApp({ plugins = [], pickPath = null, communityUrl = 
     },
     async close() {
       await browser.close().catch(() => {})
+      // With its children: an ffmpeg the app was just starting stays frozen for good when only the app is stopped, and
+      // it holds this run's output, so node --test never ends (seen 2026-12-30).
+      if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { windowsHide: true })
       child.kill()
       await new Promise((r) => setTimeout(r, 1000))
       // The app can hold files a moment after it exits; a leftover scratch folder is harmless.

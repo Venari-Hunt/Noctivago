@@ -145,6 +145,10 @@ describe('Remix leave guard', () => {
     await settle()
     assert.equal(await page.evaluate(() => document.querySelector('.tab-button-active')?.dataset.tabId), 'remix')
     await page.locator('#tab-bar .tab-button', { hasText: 'Composite' }).click()
+    await settle()
+    // Failed once in about 30 runs (2026-12-30) with no cause found: say what the app was showing.
+    const state = await page.evaluate(() => ({ tab: document.querySelector('.tab-button-active')?.dataset.tabId, question: document.querySelector('#editor-leave-confirm')?.className, sound: document.querySelector('#editor-sound-name')?.textContent }))
+    assert.ok(await page.locator('#editor-leave-confirm-yes').isVisible(), `the question did not come back: ${JSON.stringify(state)}`)
     await page.locator('#editor-leave-confirm-yes').click()
     await settle(800)
     assert.equal(await page.evaluate(() => document.querySelector('.tab-button-active')?.dataset.tabId), 'composite')
