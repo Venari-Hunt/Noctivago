@@ -20,6 +20,7 @@ import { suggestLoopPoints } from './ffmpeg/loopSuggest.js'
 import { extractSpectrogram } from './ffmpeg/spectrogram.js'
 import { exportMix } from './ffmpeg/exportMix.js'
 import { exportForPhone } from './phone/phoneBundle.js'
+import { stageExport } from './exportStaging.js'
 import { beginExport, endExport, isExportInProgress } from './exportState.js'
 import { renderComposite } from './ffmpeg/composite.js'
 import { getLoadablePlugins, describePlugins } from './plugins/registry.js'
@@ -522,9 +523,11 @@ export function registerIpcHandlers() {
     // autoUpdate.js's guard covers the entire window an export could still
     // be running - see exportState.js.
     beginExport()
+    let staged = null
     try {
+      staged = stageExport(outputPath)
       const settings = getSettings()
-      return await exportMix({
+      const result = await exportMix({
         sounds: resolvedSounds,
         durationSeconds,
         format,
@@ -532,7 +535,7 @@ export function registerIpcHandlers() {
         groups,
         fadeInSeconds,
         fadeOutSeconds,
-        outputPath,
+        outputPath: staged.outputPath,
         onProgress,
         fasterExport: settings.fasterExport,
         parallelMixdown: settings.parallelMixdown,
@@ -550,7 +553,16 @@ export function registerIpcHandlers() {
           fps: settings.exportVisualizationFps
         }
       })
+      if (!result.ok) return result
+      // A file ends up under another name when the earlier export is open in a player.
+      const placed = await staged.commit()
+      return {
+        ...result,
+        ...(result.videoPath ? { videoPath: placed.get(result.videoPath) } : {}),
+        ...(result.audioRemoved ? {} : { audioPath: placed.get(staged.outputPath) })
+      }
     } finally {
+      staged?.discard()
       endExport()
     }
   })
