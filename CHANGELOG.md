@@ -13,6 +13,8 @@ merged into `ui-redesign` adds a bullet there, newest first, so the Nightly
 ## v2.0.0 — Desktop 2.0 (Nightly, in progress)
 
 - **Fixed: cancelling an export no longer deletes the earlier one.** Exporting a preset again at the same length uses the same file name; the finished file is now replaced only when the new one is complete. If the old one is open in a player, the new one gets a number after its name.
+- **Fixed: remaking a composite no longer drops a layer whose sound is missing.** It stops and says which layer it is, so you can pick another sound or mute it.
+- **Fixed: opening another composite while one is being made** no longer mixes the two up.
 - **Presets from other people are checked before use.** The settings inside a preset file, one sent to you or from the Community, are now checked when you import it.
 - **Fixed: removing a sound while its link downloads now stops the download.** A direct link to a file kept going, and the sound showed up later.
 - **Fixed: links with a % in the file name** (like 100%.mp3) can be added.
