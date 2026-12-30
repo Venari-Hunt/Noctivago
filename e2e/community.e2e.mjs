@@ -77,6 +77,24 @@ describe('Community', () => {
     assert.ok((await panel().innerText()).includes('Fake rain'))
   })
 
+  test('short pages keep loading until the window is full, with the words that were searched', async () => {
+    const box = panel().locator('input[type="search"], input[type="text"]').first()
+    await box.fill('many')
+    fake.state.lists.length = 0
+    await panel().getByRole('button', { name: 'Search' }).click()
+    await box.fill('typed, not searched')
+    await settle(2500)
+    const end = await panel().locator('#community-sentinel').evaluate((el) => el.getBoundingClientRect().top - window.innerHeight)
+    const loaded = fake.state.lists.length
+    assert.ok(loaded === 6 || end >= 0, `stopped after ${loaded} pages with the end of the list still in view`)
+    assert.ok(loaded >= 3, 'one page more than a single look at the end of the list gives')
+    assert.deepEqual([...new Set(fake.state.lists.map((l) => l.q))], ['many'])
+    assert.equal(await panel().locator('#community-results > *').count(), loaded * 2)
+    await box.fill('rain')
+    await panel().getByRole('button', { name: 'Search' }).click()
+    await settle()
+  })
+
   test('Import downloads the bundle, asks to confirm, and creates the preset with its sound', async () => {
     await panel().getByRole('button', { name: 'Import' }).first().click()
     await page.locator('#preset-import-confirm').waitFor({ timeout: 15000 })
