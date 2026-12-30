@@ -214,8 +214,13 @@ function createWindow() {
     }
   })
 
+  // The window only ever shows the app itself: a link that would replace it is stopped.
+  win.webContents.on('will-navigate', (event, url) => {
+    if (url.split('#')[0] !== win.webContents.getURL().split('#')[0]) event.preventDefault()
+  })
   win.webContents.setWindowOpenHandler(({ url }) => {
-    shell.openExternal(url)
+    // Only web links and mail: a page from outside (a plugin's README) must not start a program or open a file.
+    if (/^(https?|mailto):/i.test(url)) shell.openExternal(url)
     return { action: 'deny' }
   })
 

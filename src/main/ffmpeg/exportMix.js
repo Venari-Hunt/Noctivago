@@ -862,7 +862,7 @@ function buildGroupFilterChain(filters, { skipLimiter = false } = {}) {
       for (let stage = 0; stage < eqBandStageCount(band); stage++) chain.push(bandFilter)
     }
   }
-  if (f.gainDb) chain.push(`volume=${f.gainDb}dB`)
+  if (Number(f.gainDb)) chain.push(`volume=${Number(f.gainDb)}dB`)
   // Echo (2026-09-06, the owner's own "Echo delay is NOT single-sound-
   // specific" direction) - same guard as loopClip.js's own per-sound
   // buildFilterChain, ordered last (post-EQ/gain) to match SoundGroupChain's
@@ -1096,7 +1096,7 @@ function buildWholeMixPostChain({ wholeMixFilters, durationSeconds, fadeInSecond
       for (let stage = 0; stage < eqBandStageCount(band); stage++) post.push(bandFilter)
     }
   }
-  if (wholeMixFilters?.gainDb) post.push(`volume=${wholeMixFilters.gainDb}dB`)
+  if (Number(wholeMixFilters?.gainDb)) post.push(`volume=${Number(wholeMixFilters.gainDb)}dB`)
   // Echo (2026-09-06, the owner's own "Echo delay is NOT single-sound-
   // specific" direction) - same guard/ordering as buildGroupFilterChain's
   // identical addition just above.

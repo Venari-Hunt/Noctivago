@@ -6,6 +6,10 @@ released version; keep it short and about what changed for the person using
 the app, not implementation detail (that lives in `CLAUDE.md`). Write each
 bullet on a single line — the in-app screen wraps them itself.
 
+## v0.1.281 — Safer preset files
+
+- **Presets from other people are checked before use.** The settings inside a preset file, one sent to you or from the Community, are now checked when you import it. Please update before importing presets you did not make.
+
 ## v0.1.280 — Long sounds keep playing in the tray
 
 - **Fixed: a sound longer than 10 minutes keeps looping while Noctívago is in the tray or behind another window.** It used to play to its end once and then stay silent.
