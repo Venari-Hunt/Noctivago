@@ -138,9 +138,10 @@ export async function renderComposite({ members, outputPath }) {
     console.error('renderComposite failed', err)
     return { ok: false, error: err.message }
   } finally {
-    for (const m of memberFiles) {
+    // The .tmp is still there only when the mix or the rename failed.
+    for (const filePath of [...memberFiles.map((m) => m.path), `${outputPath}.tmp`]) {
       try {
-        if (fs.existsSync(m.path)) fs.unlinkSync(m.path)
+        if (fs.existsSync(filePath)) fs.unlinkSync(filePath)
       } catch {
         // best-effort cleanup
       }

@@ -15,5 +15,5 @@ import { app } from 'electron'
 // Confirmed the hard way: testing in dev mode while the user was using that
 // same dev session as their real, daily-use instance.
 if (!app.isPackaged) {
-  app.setName('noctivago-dev')
+  app.setName(process.env.NOCTIVAGO_PROFILE || 'noctivago-dev')
 }
