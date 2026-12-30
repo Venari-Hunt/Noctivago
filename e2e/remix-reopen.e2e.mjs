@@ -157,3 +157,27 @@ test('a start typed past the end still leaves a loop', async () => {
   assert.ok(s.loopStart > 11, 'the start was not taken: ' + s.loopStart)
   assert.ok(s.loopEnd - s.loopStart > 0.04, 'the loop is ' + (s.loopEnd - s.loopStart) + ' s long')
 })
+
+test('Ctrl+Z in Repair never brings another sound\'s area', async () => {
+  const canvas = page.locator('#editor-spectral-canvas')
+  const areas = (name) => page.evaluate((n) => window.noctivago.library.list().then((l) => l.find((e) => e.name === n).filters?.spectralRepairs?.length ?? 0), name)
+  await pickSound('Again Alpha')
+  await page.locator('#editor-mode-panel-sound [data-rx-view="spec"]').click()
+  await page.waitForTimeout(1500)
+  await canvas.scrollIntoViewIfNeeded()
+  const box = await canvas.boundingBox()
+  const at = (x, y) => [box.x + box.width * x, box.y + box.height * y]
+  await page.mouse.move(...at(0.3, 0.5))
+  await page.mouse.down()
+  await page.mouse.move(...at(0.6, 0.5), { steps: 8 })
+  // Undo while the stroke is still being painted does nothing, and breaks nothing.
+  await page.keyboard.press('Control+z')
+  await page.mouse.up()
+  await waitInPage(page, () => window.noctivago.library.list().then((l) => l.find((e) => e.name === 'Again Alpha').filters?.spectralRepairs?.length === 1), null, 8000)
+  await canvas.press('Delete')
+  await waitInPage(page, () => window.noctivago.library.list().then((l) => !l.find((e) => e.name === 'Again Alpha').filters?.spectralRepairs?.length), null, 8000)
+  await pickSound('Again Beta')
+  await canvas.press('Control+z')
+  await page.waitForTimeout(4500) // past the autosave
+  assert.equal(await areas('Again Beta'), 0, 'the area painted on Alpha is now on Beta')
+})
