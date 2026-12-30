@@ -594,7 +594,7 @@ export function registerIpcHandlers() {
       .map((m) => {
         const entry = library.listSounds().find((s) => s.id === m.soundId)
         const inputPath = library.getPlaybackPathForId(m.soundId)
-        if (!entry || !inputPath) return null
+        if (!entry || !inputPath) return { missing: m.name || entry?.name || '' }
         const fullEnd = entry.loopEnd ?? entry.durationSeconds ?? 0
         const loopStart = m.inSec != null ? Math.max(0, m.inSec) : entry.loopStart ?? 0
         let loopEnd = m.outSec != null ? m.outSec : fullEnd
@@ -610,12 +610,19 @@ export function registerIpcHandlers() {
           volume: m.volume ?? 1
         }
       })
-      .filter(Boolean)
+  }
+
+  // Baking without it would drop that layer from the sound for good, so the bake stops and says which one.
+  function compositeProblem(resolved) {
+    const gone = resolved.find((m) => m.missing != null)
+    if (gone) return `${gone.missing ? `"${gone.missing}"` : "A layer's sound"} is missing. Pick another sound for that layer, or mute it.`
+    return resolved.length < 2 ? 'Choose at least two sounds' : null
   }
 
   ipcMain.handle('composite:create', async (_event, { name, members }) => {
     const resolved = resolveCompositeMembers(members)
-    if (resolved.length < 2) return { ok: false, error: 'Choose at least two sounds' }
+    const problem = compositeProblem(resolved)
+    if (problem) return { ok: false, error: problem }
 
     const tmpDir = path.join(app.getPath('userData'), 'export-tmp')
     fs.mkdirSync(tmpDir, { recursive: true })
@@ -638,7 +645,8 @@ export function registerIpcHandlers() {
 
   ipcMain.handle('composite:rebake', async (_event, { id, name, members }) => {
     const resolved = resolveCompositeMembers(members)
-    if (resolved.length < 2) return { ok: false, error: 'Choose at least two sounds' }
+    const problem = compositeProblem(resolved)
+    if (problem) return { ok: false, error: problem }
     const outputPath = library.getPlaybackPathForId(id)
     if (!outputPath) return { ok: false, error: 'Composite sound not found' }
 

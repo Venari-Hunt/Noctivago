@@ -6,6 +6,12 @@ released version; keep it short and about what changed for the person using
 the app, not implementation detail (that lives in `CLAUDE.md`). Write each
 bullet on a single line — the in-app screen wraps them itself.
 
+## v0.1.282 — Exports and composites stay whole
+
+- **Fixed: an export that fails or is cut off no longer ruins the earlier one.** Exporting a preset again at the same length uses the same file name; the finished file is now replaced only when the new one is complete. If the old one is open in a player, the new one gets a number after its name.
+- **Fixed: remaking a composite no longer drops a layer whose sound is missing.** It stops and says which layer it is, so you can pick another sound or take that layer out.
+- **Remix 1.2.5, a plugin update, keeps your edits.** After a save, Cancel or opening the sound again could bring back older settings, and a change made just before picking another sound was lost.
+
 ## v0.1.281 — Safer preset files
 
 - **Presets from other people are checked before use.** The settings inside a preset file, one sent to you or from the Community, are now checked when you import it. Please update before importing presets you did not make.
