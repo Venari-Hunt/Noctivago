@@ -12,6 +12,7 @@ merged into `ui-redesign` adds a bullet there, newest first, so the Nightly
 
 ## v2.0.0 — Desktop 2.0 (Nightly, in progress)
 
+- Remix: Ctrl+Z in Repair no longer brings over an area painted on the sound opened before.
 - Remix: a drift change now shows when you open the sound again, a start typed past the end no longer makes an empty loop, and the preview no longer clicks at each loop when Speed is above 1x.
 - **Fixed: cancelling an export no longer deletes the earlier one.** Exporting a preset again at the same length uses the same file name; the finished file is now replaced only when the new one is complete. If the old one is open in a player, the new one gets a number after its name.
 - **Fixed: remaking a composite no longer drops a layer whose sound is missing.** It stops and says which layer it is, so you can pick another sound or mute it.
