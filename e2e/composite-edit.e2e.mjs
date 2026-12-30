@@ -409,6 +409,26 @@ describe('Composite: Edit existing then Make sound', () => {
     assert.equal(list[0].members[1].delayMs, 1250)
     assert.equal(await panel().locator('#composite-existing').inputValue(), entryId)
   })
+
+  test('opening another composite while one is made does not tie its layers to the made one', async () => {
+    await panel().getByRole('button', { name: 'Make sound' }).click()
+    await panel().getByRole('button', { name: 'New', exact: true }).click()
+    await settle(3000)
+    assert.equal(await panel().locator('#composite-existing').inputValue(), '', 'still a new composite')
+    await panel().locator('#composite-existing').selectOption({ value: entryId })
+    await settle(1000)
+  })
+
+  test('a layer whose sound is gone stops the remake and says so; the made sound stays as it was', async () => {
+    const lost = await page.evaluate(async (id) => {
+      const list = await window.noctivago.library.list()
+      const members = list.find((s) => s.id === id).compositeSource.members
+      return window.noctivago.composite.rebake({ id, name: 'E2E weld v2', members: [...members, { ...members[0], soundId: 'gone', name: 'Thunder' }] })
+    }, entryId)
+    assert.equal(lost.ok, false)
+    assert.match(lost.error, /"Thunder" is missing/)
+    assert.equal((await composites())[0].members.length, 2)
+  })
 })
 
 describe('Composite: zoom and navigation', () => {
