@@ -1,6 +1,23 @@
 import { test, describe } from 'node:test'
 import assert from 'node:assert/strict'
-import { remapGroups, isFreesoundSource, pickOverridable } from '../src/main/presetPortableCore.js'
+import { cleanSettings, remapGroups, isFreesoundSource, pickOverridable } from '../src/main/presetPortableCore.js'
+
+describe('cleanSettings', () => {
+  test('keeps every setting the app itself writes', () => {
+    const settings = {
+      loopStart: 0, loopEnd: null, playMode: 'scheduled', tags: ['Chuva, forte', 'rain'],
+      filters: { gainDb: -3.5, denoiseEnabled: false, eq: [{ type: 'peaking', slope: 'steep', freqHz: 1000, q: 1.2, gainDb: 6, muted: true }], volumeEnvelope: { enabled: true, points: [{ position: 0, gain: 1 }] } },
+      scatter: { syncGroup: 'Birds & bells (2)' },
+      schedule: { type: 'times', times: ['07:30', '00:00'] }
+    }
+    assert.deepEqual(cleanSettings(settings), settings)
+  })
+
+  test('drops text where a number belongs, and anything that is not a setting', () => {
+    const cleaned = cleanSettings({ filters: { gainDb: '3dB,volume=9', eq: [{ type: 'lowpass', freqHz: '1000,anull', q: 1 }] }, playMode: 'a;b', loopEnd: Infinity })
+    assert.deepEqual(cleaned, { filters: { eq: [{ type: 'lowpass', q: 1 }] } })
+  })
+})
 
 describe('remapGroups', () => {
   const ids = new Map([

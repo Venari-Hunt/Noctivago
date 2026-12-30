@@ -313,7 +313,9 @@ export { eqBandStageCount }
 export function buildEqBandFilter(band) {
   if (band.muted) return null
   const type = band.type ?? 'peaking'
-  const { freqHz: f, q, gainDb: g } = band
+  // Number(): these go into the filter text, and an old library can hold settings that came in with someone else's preset.
+  const [f, q, g] = [band.freqHz, band.q, band.gainDb ?? 0].map(Number)
+  if (type !== 'off' && !(Number.isFinite(f) && Number.isFinite(q))) return null
   switch (type) {
     case 'off':
       return null
@@ -353,7 +355,7 @@ function buildFilterChain(filters) {
   if (gate) parts.push(gate)
   if (filters.highpassHz > 0) parts.push(`highpass=f=${filters.highpassHz}`)
   if (filters.lowpassHz > 0 && filters.lowpassHz < 20000) parts.push(`lowpass=f=${filters.lowpassHz}`)
-  if (filters.gainDb) parts.push(`volume=${filters.gainDb}dB`)
+  if (Number(filters.gainDb)) parts.push(`volume=${Number(filters.gainDb)}dB`)
   if (filters.echoDelayMs > 0 && filters.echoDecay > 0) parts.push(buildEchoFilter(filters.echoDelayMs, filters.echoDecay))
   for (const band of filters.eq ?? []) {
     const bandFilter = buildEqBandFilter(band)
