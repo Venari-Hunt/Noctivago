@@ -4,7 +4,7 @@
 import http from 'node:http'
 
 export async function startFakeCommunity() {
-  const state = { bundle: Buffer.alloc(0), uploads: [], hits: [] }
+  const state = { bundle: Buffer.alloc(0), uploads: [], hits: [], lists: [] }
   const id = 'a'.repeat(32)
   const preset = () => ({
     id,
@@ -29,6 +29,13 @@ export async function startFakeCommunity() {
     state.hits.push(`${req.method} ${url.pathname}`)
     if (url.pathname === '/v1/presets' && req.method === 'GET') {
       const q = (url.searchParams.get('q') || '').toLowerCase()
+      const page = Number(url.searchParams.get('page')) || 1
+      state.lists.push({ q, page })
+      // "many": six short pages, a little slow, for the tests of loading more.
+      if (q === 'many') {
+        const results = [1, 2].map((n) => ({ ...preset(), id: `${page}${n}`.padStart(32, 'c'), name: `Many ${page}-${n}` }))
+        return setTimeout(() => send(res, 200, { ok: true, results, hasMore: page < 6 }), 150)
+      }
       const hit = !q || 'fake rain tester rain'.includes(q)
       return send(res, 200, { ok: true, results: hit ? [preset()] : [], hasMore: false })
     }
