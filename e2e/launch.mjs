@@ -48,6 +48,10 @@ function freePort() {
 }
 
 export async function launchApp({ plugins = [], pickPath = null, communityUrl = null } = {}) {
+  // An app from before NOCTIVAGO_PROFILE opens the everyday dev library instead, and the test's sounds land in it
+  // (happened 2026-12-30 with a stable checkout).
+  const main = path.join(root, 'out', 'main', 'index.js')
+  if (!fs.readFileSync(main, 'utf8').includes('NOCTIVAGO_PROFILE')) throw new Error(`${main} ignores NOCTIVAGO_PROFILE: this test would write to a real library`)
   const port = await freePort()
   const profile = `noctivago-e2e-${process.pid}`
   for (const id of plugins) installPlugin(profile, id)
