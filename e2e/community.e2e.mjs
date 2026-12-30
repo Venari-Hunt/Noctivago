@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { launchApp } from './launch.mjs'
+import { launchApp, waitInPage } from './launch.mjs'
 import { startFakeCommunity } from './fakeCommunity.mjs'
 
 let app
@@ -82,7 +82,7 @@ describe('Community', () => {
     await page.locator('#preset-import-confirm').waitFor({ timeout: 15000 })
     assert.ok((await page.locator('.modal:not(.hidden)').innerText()).includes('Rain bed'))
     await page.locator('#preset-import-confirm').click()
-    await page.waitForFunction(() => window.noctivago.presets.list().then((l) => l.some((p) => p.name === 'Fake rain')), null, { timeout: 15000 })
+    await waitInPage(page, () => window.noctivago.presets.list().then((l) => l.some((p) => p.name === 'Fake rain')), null, 15000)
     const presets = await page.evaluate(() => window.noctivago.presets.list().then((l) => l.map((p) => ({ name: p.name, sounds: p.sounds.length }))))
     const imported = presets.filter((p) => p.name === 'Fake rain')
     assert.equal(imported.length, 1)

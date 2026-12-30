@@ -8,7 +8,8 @@ import {
   createZip, writeZipFile, looksLikeZip, bufferSource, openFileSource, readZipIndex, readZipEntry, extractZipEntry, MAX_ZIP_BYTES
 } from './zip.js'
 import { isFreesoundAvailable, getPreviewUrl } from './freesound/client.js'
-import { remapGroups, isFreesoundSource, pickOverridable } from './presetPortableCore.js'
+import { VOLUME_MAX_GAIN } from '../shared/constants.js'
+import { cleanSettings, remapGroups, isFreesoundSource, pickOverridable } from './presetPortableCore.js'
 
 // Portable preset files (.ncvpreset) - a preset plus everything needed to
 // reproduce it on another machine.
@@ -293,13 +294,13 @@ export function analyzePortablePreset(manifest, bundle = null) {
     const bundleKey = String(s.bundleName || s.fileName || '').toLowerCase()
     const fromBundle = Boolean(bundle && bundleKey && bundle.has(bundleKey))
     const source = isFreesoundSource(s.source) ? s.source : null
-    const settings = s.settings && typeof s.settings === 'object' ? s.settings : {}
+    const settings = cleanSettings(s.settings && typeof s.settings === 'object' ? s.settings : {})
     // The exact same Freesound sound already in the library is a safe match
     // (unlike a filename match). The sender's settings then ride along as
     // preset overrides, so the recipient's own copy stays untouched.
     const freesoundMatch = fromBundle || !source ? null : matchFreesoundSound(source, librarySounds)
     const match = fromBundle ? null : freesoundMatch ?? matchExistingSound(s, librarySounds)
-    let overrides = s.overrides && typeof s.overrides === 'object' ? { ...s.overrides } : null
+    let overrides = s.overrides && typeof s.overrides === 'object' ? cleanSettings(s.overrides) : null
     if (freesoundMatch) overrides = { ...pickOverridable(settings), ...(overrides ?? {}) }
     return {
       name: s.name ?? '(unnamed)',
@@ -307,7 +308,7 @@ export function analyzePortablePreset(manifest, bundle = null) {
       bundleName: s.bundleName ?? null,
       fileSizeBytes: s.fileSizeBytes ?? null,
       durationSeconds: s.durationSeconds ?? null,
-      volume: typeof s.volume === 'number' ? s.volume : 0.7,
+      volume: typeof s.volume === 'number' ? Math.min(VOLUME_MAX_GAIN, Math.max(0, s.volume)) : 0.7,
       settings,
       overrides,
       source,

@@ -11,7 +11,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { launchApp } from './launch.mjs'
+import { launchApp, waitInPage } from './launch.mjs'
 
 const SOUND_SEC = 3
 let app
@@ -382,7 +382,7 @@ describe('Composite: Edit existing then Make sound', () => {
     await settle(800)
     await panel().locator('#composite-name').fill('E2E weld')
     await panel().getByRole('button', { name: 'Make sound' }).click()
-    await page.waitForFunction(() => window.noctivago.library.list().then((l) => l.some((e) => e.name === 'E2E weld')), null, { timeout: 30000 })
+    await waitInPage(page, () => window.noctivago.library.list().then((l) => l.some((e) => e.name === 'E2E weld')), null, 30000)
     await settle(500)
     const list = await composites()
     assert.equal(list.length, 1)
@@ -400,7 +400,7 @@ describe('Composite: Edit existing then Make sound', () => {
     await setField('start', '1.25')
     await panel().locator('#composite-name').fill('E2E weld v2')
     await panel().getByRole('button', { name: 'Make sound' }).click()
-    await page.waitForFunction(() => window.noctivago.library.list().then((l) => l.some((e) => e.name === 'E2E weld v2')), null, { timeout: 30000 })
+    await waitInPage(page, () => window.noctivago.library.list().then((l) => l.some((e) => e.name === 'E2E weld v2')), null, 30000)
     await settle(500)
     const list = await composites()
     assert.equal(list.length, 1, 'rebake replaced the entry; no second composite')

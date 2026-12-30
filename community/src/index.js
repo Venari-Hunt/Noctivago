@@ -28,6 +28,7 @@
 import {
   LIMITS,
   isValidAuthorKey,
+  clientNetwork,
   isValidPresetId,
   pickEvictions,
   parseRange,
@@ -90,7 +91,9 @@ async function route(request, env, ctx) {
     if (!isValidPresetId(action ?? '')) return notFound()
     if (!extra && method === 'DELETE') return removePreset(env, action)
     if ((extra === 'hide' || extra === 'unhide') && method === 'POST') {
-      await env.DB.prepare('UPDATE presets SET hidden = ? WHERE id = ?').bind(extra === 'hide' ? 1 : 0, action).run()
+      // Unhide starts the count again: left at three, the next single report would hide what was just approved.
+      const change = extra === 'hide' ? 'hidden = 1' : 'hidden = 0, report_count = 0'
+      await env.DB.prepare(`UPDATE presets SET ${change} WHERE id = ?`).bind(action).run()
       return json({ ok: true })
     }
     return notFound()
@@ -334,7 +337,7 @@ async function authorKeyHash(request) {
 
 async function clientHash(request, env) {
   const ip = request.headers.get('cf-connecting-ip') || 'unknown'
-  return sha256Hex(`${env.IP_SALT || 'dev-salt'}:${ip}`)
+  return sha256Hex(`${env.IP_SALT || 'dev-salt'}:${clientNetwork(ip)}`)
 }
 
 async function takeRateLimit(env, client, action, limit) {

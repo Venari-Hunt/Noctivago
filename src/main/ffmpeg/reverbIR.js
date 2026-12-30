@@ -2,6 +2,7 @@ import { app } from 'electron'
 import fs from 'node:fs'
 import path from 'node:path'
 import { runFfmpegToFile } from './runFfmpeg.js'
+import { REVERB_SIZE_MAX_MS } from '../../shared/constants.js'
 
 // Synthetic (procedurally generated) impulse response for the ffmpeg-side
 // half of real convolution reverb - see src/renderer/audio/reverbIR.js for
@@ -38,7 +39,7 @@ function reverbIRPath(sizeMs) {
 // nearest REVERB_IR_ROUNDING_MS so a slider being dragged through many
 // intermediate values doesn't spawn a cache file per pixel of drag.
 export async function getOrCreateReverbIR(sizeSeconds) {
-  const sizeMs = Math.max(REVERB_IR_ROUNDING_MS, Math.round((sizeSeconds * 1000) / REVERB_IR_ROUNDING_MS) * REVERB_IR_ROUNDING_MS)
+  const sizeMs = Math.min(REVERB_SIZE_MAX_MS, Math.max(REVERB_IR_ROUNDING_MS, Math.round((sizeSeconds * 1000) / REVERB_IR_ROUNDING_MS) * REVERB_IR_ROUNDING_MS))
   const irPath = reverbIRPath(sizeMs)
   if (fs.existsSync(irPath)) return irPath
 

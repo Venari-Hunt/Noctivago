@@ -85,7 +85,8 @@ export function compareVersions(a, b) {
   }
   if (preA && !preB) return -1
   if (!preA && preB) return 1
-  if (preA && preB) return preA < preB ? -1 : preA > preB ? 1 : 0
+  // By number: nightly.20261230.10 is newer than nightly.20261230.9.
+  if (preA && preB) return preA.localeCompare(preB, 'en', { numeric: true })
   return 0
 }
 

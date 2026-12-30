@@ -7,7 +7,7 @@ import { Readable } from 'node:stream'
 import { fileURLToPath } from 'node:url'
 import log from 'electron-log/main'
 import { registerIpcHandlers } from './ipc.js'
-import { getPlaybackPathForId, getLoopClipPathForId, listSounds, migrateLoopClipFormat, detectFreesoundSources, applyPendingFlacSwaps } from './library.js'
+import { getPlaybackPathForId, getLoopClipPathForId, listSounds, migrateLoopClipFormat, detectFreesoundSources, applyPendingFlacSwaps, sweepDownloadTmp } from './library.js'
 import { ensureDefaultPreset, getSoundOverride } from './presets.js'
 import { registerPluginProtocol } from './plugins/protocol.js'
 import { startPluginMigration } from './plugins/migration.js'
@@ -242,8 +242,13 @@ function createWindow() {
     win.webContents.toggleDevTools()
   })
 
+  // The window only ever shows the app itself: a link that would replace it is stopped.
+  win.webContents.on('will-navigate', (event, url) => {
+    if (url.split('#')[0] !== win.webContents.getURL().split('#')[0]) event.preventDefault()
+  })
   win.webContents.setWindowOpenHandler(({ url }) => {
-    shell.openExternal(url)
+    // Only web links and mail: a page from outside (a plugin's README) must not start a program or open a file.
+    if (/^(https?|mailto):/i.test(url)) shell.openExternal(url)
     return { action: 'deny' }
   })
 
@@ -316,6 +321,7 @@ if (isFirstInstance) app.whenReady().then(() => {
   initSleepTimer(win)
   sweepImportSessions()
   sweepCommunityTmp()
+  sweepDownloadTmp()
   sweepExportTempDir()
   setTrayEnabled(getSettings().minimizeToTrayEnabled)
   initWatchFolders(win)
