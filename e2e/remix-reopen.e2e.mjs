@@ -52,6 +52,7 @@ before(async () => {
   await page.evaluate(async ([fa, fb]) => {
     await window.noctivago.library.addSound({ path: fa, name: 'Again Alpha', keepCopy: true })
     await window.noctivago.library.addSound({ path: fb, name: 'Again Beta', keepCopy: true })
+    await window.noctivago.library.addSound({ path: fb, name: 'Again Gamma', keepCopy: true })
   }, [a, b])
   await page.reload()
   await page.waitForSelector('.mx-item')
@@ -111,4 +112,23 @@ test('a change made while the last one is still being saved is kept too', async 
   await page.waitForTimeout(1500)
   await pickSound('Again Alpha')
   assert.equal(await end(), '0:10')
+})
+
+test('clicking quickly through the list changes no sound', async () => {
+  // Settings of its own, so that a half-opened next sound differs from it.
+  await page.evaluate(() => window.noctivago.library.list().then((l) => window.noctivago.library.updateCrossfade(l.find((s) => s.name === 'Again Alpha').id, 1.5)))
+  await openTab('Mixer')
+  await openTab('Remix')
+  await pickSound('Again Gamma') // the first opening writes down its length
+  await pickSound('Again Alpha')
+  const before = await page.evaluate(() => window.noctivago.library.list())
+  for (let i = 0; i < 8; i++) {
+    // No time for a sound to open before the next one is picked.
+    await page.evaluate((names) => { for (const n of names) ((n) => [...document.querySelectorAll('.tab-panel:not(.hidden) .rx-item')].find((i) => i.textContent.includes(n)).click())(n) }, ['Again Alpha', 'Again Beta', 'Again Gamma'])
+    await page.waitForTimeout([0, 5, 15, 30, 60, 100, 200, 400][i])
+  }
+  await page.waitForTimeout(4000) // past the autosave
+  const after = await page.evaluate(() => window.noctivago.library.list())
+  const settings = (l) => l.map((s) => [s.name, s.loopStart, s.loopEnd, s.crossfadeSeconds, s.filters])
+  assert.deepEqual(settings(after), settings(before))
 })
