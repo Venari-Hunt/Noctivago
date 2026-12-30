@@ -132,3 +132,28 @@ test('clicking quickly through the list changes no sound', async () => {
   const settings = (l) => l.map((s) => [s.name, s.loopStart, s.loopEnd, s.crossfadeSeconds, s.filters])
   assert.deepEqual(settings(after), settings(before))
 })
+
+test('a drift change is there when the sound is opened again', async () => {
+  await pickSound('Again Alpha')
+  await openTab('Mixer')
+  await openTab('Remix')
+  const drift = () => page.evaluate(() => document.querySelector('#editor-fluc-vol-enabled').checked)
+  assert.equal(await drift(), false)
+  await page.evaluate(() => { const box = document.querySelector('#editor-fluc-vol-enabled'); box.checked = true; box.dispatchEvent(new Event('change', { bubbles: true })) })
+  await waitInPage(page, () => window.noctivago.library.list().then((l) => l.find((e) => e.name === 'Again Alpha').fluctuation?.volume?.enabled === true), null, 8000)
+  await page.waitForTimeout(500)
+  await pickSound('Again Beta')
+  assert.equal(await drift(), false)
+  await pickSound('Again Alpha')
+  assert.equal(await drift(), true)
+})
+
+test('a start typed past the end still leaves a loop', async () => {
+  await pickSound('Again Gamma')
+  await page.evaluate(() => { const i = document.querySelector('#editor-start-input'); i.value = '0:30'; i.dispatchEvent(new Event('change', { bubbles: true })) })
+  await page.evaluate(() => document.querySelector('#editor-save').click())
+  await page.waitForTimeout(3000)
+  const s = await page.evaluate(() => window.noctivago.library.list().then((l) => l.find((e) => e.name === 'Again Gamma')))
+  assert.ok(s.loopStart > 11, 'the start was not taken: ' + s.loopStart)
+  assert.ok(s.loopEnd - s.loopStart > 0.04, 'the loop is ' + (s.loopEnd - s.loopStart) + ' s long')
+})
